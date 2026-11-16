@@ -28,7 +28,17 @@ py -3.12 -m venv .venv
 pip install -r requirements.txt
 ```
 
-Copiar `.env.example` como `.env` y llenar los valores.
+Copiar `.env.example` como `.env` y llenar los valores:
+
+- `DJANGO_SECRET_KEY`: generar una con `python -c "import secrets; print(secrets.token_urlsafe(50))"`.
+- `PG_USER` y `PG_PASSWORD`: el usuario y la contraseña de su PostgreSQL local.
+- `MONGO_URI`: déjelo como está si MongoDB corre en su equipo sin usuario.
+
+Crear la base en PostgreSQL (desde psql o pgAdmin):
+
+```sql
+CREATE DATABASE cineconecta;
+```
 
 ## Ejecución
 
@@ -36,4 +46,36 @@ Copiar `.env.example` como `.env` y llenar los valores.
 python manage.py runserver
 ```
 
-La aplicación queda en http://localhost:8000.
+La aplicación queda en http://localhost:8000. No hace falta correr `migrate`.
+
+## Uso de las bases en el código
+
+PostgreSQL se usa con la conexión normal de Django:
+
+```python
+from django.db import connection
+
+with connection.cursor() as cur:
+    cur.execute("SELECT name, price FROM plans")
+    planes = cur.fetchall()
+```
+
+MongoDB se usa con PyMongo desde `cineconecta/mongo.py`:
+
+```python
+from cineconecta.mongo import db
+
+contenido = db.contents.find_one({"_id": content_id})
+```
+
+## Avances
+
+Cada uno agrega aquí lo que va terminando.
+
+**16/11/2026 - Juli: esqueleto del proyecto**
+
+- Proyecto Django 5.2 con Python 3.12 y una app vacía por módulo: `accounts`, `subscriptions`, `catalog` y `viewing`.
+- Conexión a PostgreSQL y MongoDB con las credenciales en `.env`, que no se sube a git (RNF16).
+- No se usan el sistema de usuarios ni el panel de administración de Django. Las cuentas van en las tablas del anexo y los administradores en MongoDB, así que Django no crea tablas propias.
+- Página de inicio en `templates/home.html`.
+- Pendiente: usuarios de base de datos con privilegios mínimos (RNF17), registro, login, perfiles y login de administradores.
