@@ -1,0 +1,70 @@
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Las credenciales se leen del archivo .env, que no se sube a git.
+load_dotenv(BASE_DIR / '.env')
+
+SECRET_KEY = os.environ['DJANGO_SECRET_KEY']
+DEBUG = os.environ.get('DJANGO_DEBUG') == '1'
+ALLOWED_HOSTS = ['localhost', '127.0.0.1']
+
+# No se usan django.contrib.auth ni admin: las cuentas están en las tablas
+# del anexo (PostgreSQL) y los administradores en MongoDB.
+INSTALLED_APPS = [
+    'django.contrib.staticfiles',
+    'accounts',
+    'subscriptions',
+    'catalog',
+    'viewing',
+]
+
+MIDDLEWARE = [
+    'django.middleware.security.SecurityMiddleware',
+    'django.middleware.common.CommonMiddleware',
+    'django.middleware.csrf.CsrfViewMiddleware',
+    'django.middleware.clickjacking.XFrameOptionsMiddleware',
+]
+
+ROOT_URLCONF = 'cineconecta.urls'
+
+TEMPLATES = [
+    {
+        'BACKEND': 'django.template.backends.django.DjangoTemplates',
+        'DIRS': [BASE_DIR / 'templates'],
+        'APP_DIRS': True,
+        'OPTIONS': {
+            'context_processors': [
+                'django.template.context_processors.request',
+            ],
+        },
+    },
+]
+
+WSGI_APPLICATION = 'cineconecta.wsgi.application'
+
+# PostgreSQL
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.postgresql',
+        'HOST': os.environ['PG_HOST'],
+        'PORT': os.environ['PG_PORT'],
+        'NAME': os.environ['PG_DB'],
+        'USER': os.environ['PG_USER'],
+        'PASSWORD': os.environ['PG_PASSWORD'],
+    }
+}
+
+# MongoDB (la conexión se abre en cineconecta/mongo.py)
+MONGO_URI = os.environ['MONGO_URI']
+MONGO_DB = os.environ['MONGO_DB']
+
+LANGUAGE_CODE = 'es-co'
+TIME_ZONE = 'America/Bogota'
+USE_I18N = True
+USE_TZ = True
+
+STATIC_URL = 'static/'
