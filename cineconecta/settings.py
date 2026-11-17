@@ -16,6 +16,7 @@ ALLOWED_HOSTS = ['localhost', '127.0.0.1']
 # del anexo (PostgreSQL) y los administradores en MongoDB.
 INSTALLED_APPS = [
     'django.contrib.staticfiles',
+    'django.contrib.messages',
     'accounts',
     'subscriptions',
     'catalog',
@@ -27,6 +28,8 @@ MIDDLEWARE = [
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
+    # Mensajes de un solo uso (p. ej. resultado de la contratación); se guardan en la sesión.
+    'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
@@ -45,6 +48,7 @@ TEMPLATES = [
         'OPTIONS': {
             'context_processors': [
                 'django.template.context_processors.request',
+                'django.contrib.messages.context_processors.messages',
             ],
         },
     },

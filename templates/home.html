@@ -9,6 +9,7 @@
 
   {% if request.session.account_id %}
     <p>Hola, {{ request.session.account_name }}</p>
+    <p><a href="{% url 'planes' %}">Planes y suscripción</a></p>
     <form method="post" action="{% url 'logout' %}">
       {% csrf_token %}
       <button type="submit">Cerrar sesión</button>
