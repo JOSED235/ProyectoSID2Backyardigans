@@ -24,10 +24,16 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
+
+# La sesión se guarda en una cookie firmada con SECRET_KEY (nadie puede
+# modificarla sin que Django lo note). Así no se necesita una tabla de sesiones.
+SESSION_ENGINE = 'django.contrib.sessions.backends.signed_cookies'
+SESSION_COOKIE_HTTPONLY = True
 
 ROOT_URLCONF = 'cineconecta.urls'
 

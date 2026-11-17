@@ -6,5 +6,15 @@
 </head>
 <body>
   <h1>CineConecta</h1>
+
+  {% if request.session.account_id %}
+    <p>Hola, {{ request.session.account_name }}</p>
+    <form method="post" action="{% url 'logout' %}">
+      {% csrf_token %}
+      <button type="submit">Cerrar sesión</button>
+    </form>
+  {% else %}
+    <p><a href="{% url 'login' %}">Iniciar sesión</a></p>
+  {% endif %}
 </body>
 </html>

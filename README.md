@@ -42,11 +42,50 @@ CREATE DATABASE cineconecta;
 
 ## Ejecución
 
+Cada vez que vaya a trabajar, desde la carpeta del proyecto:
+
 ```bash
+.venv\Scripts\activate
+pip install -r requirements.txt
 python manage.py runserver
 ```
 
-La aplicación queda en http://localhost:8000. No hace falta correr `migrate`.
+`pip install` solo hace falta cuando alguien agregó una librería nueva a `requirements.txt`. La aplicación queda en http://localhost:8000. No hace falta correr `migrate`.
+
+## Probar el login sin el script de las tablas
+
+Mientras no esté el script que crea las tablas, el login se puede probar con una base aparte, para no ensuciar `cineconecta`. En pgAdmin, crear la base:
+
+```sql
+CREATE DATABASE cineconecta_prueba;
+```
+
+Conectado a `cineconecta_prueba`, crear la tabla y una cuenta de prueba (correo `ana@prueba.com`, contraseña `clave12345`):
+
+```sql
+CREATE TABLE accounts (
+  accountId SERIAL PRIMARY KEY,
+  fullName VARCHAR(150) NOT NULL,
+  email VARCHAR(254) NOT NULL,
+  passwordHash VARCHAR(255) NOT NULL,
+  createdAt TIMESTAMP NOT NULL DEFAULT now()
+);
+
+INSERT INTO accounts (fullName, email, passwordHash)
+VALUES ('Ana Prueba', 'ana@prueba.com',
+        '$2b$12$dpxczZMLvVioTnJOWo7.x.MHMZfvMRYney1/HKkBXaY9HOmnmVAK.');
+```
+
+En el `.env` cambiar `PG_DB=cineconecta_prueba`, correr el servidor y entrar a http://localhost:8000/cuenta/login/. Al terminar, volver a poner `PG_DB=cineconecta`.
+
+Para probar:
+
+| Qué escribir | Qué debe pasar |
+|---|---|
+| `ana@prueba.com` y una contraseña equivocada | "Credenciales inválidas" |
+| Un correo que no existe | "Credenciales inválidas" |
+| `ana@prueba.com` y `clave12345` | Vuelve al inicio con "Hola, Ana Prueba" |
+| Botón "Cerrar sesión" | Vuelve a mostrar "Iniciar sesión" |
 
 ## Uso de las bases en el código
 
@@ -78,4 +117,11 @@ Cada uno agrega aquí lo que va terminando.
 - Conexión a PostgreSQL y MongoDB con las credenciales en `.env`, que no se sube a git (RNF16).
 - No se usan el sistema de usuarios ni el panel de administración de Django. Las cuentas van en las tablas del anexo y los administradores en MongoDB, así que Django no crea tablas propias.
 - Página de inicio en `templates/home.html`.
-- Pendiente: usuarios de base de datos con privilegios mínimos (RNF17), registro, login, perfiles y login de administradores.
+
+**16/11/2026 - Juli: login de clientes (RF-CUE04)**
+
+- `/cuenta/login/` busca la cuenta por correo en `accounts` y compara la contraseña con `bcrypt.checkpw`.
+- Si el correo no existe o la contraseña está mal, el mensaje es el mismo: "Credenciales inválidas".
+- La sesión guarda `account_id` en una cookie firmada y HttpOnly. `/cuenta/logout/` la borra.
+- Las consultas usan los nombres de columna sin comillas (`accountId`), así que el script de las tablas no debe ponerles comillas.
+- Pendiente: registro, perfiles, login de administradores y usuarios de base de datos con privilegios mínimos (RNF17).
