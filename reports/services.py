@@ -1,13 +1,15 @@
-from datetime import datetime, time, timedelta, timezone
+from datetime import timedelta
 
 from django.db import connection
 
 from cineconecta.mongo import db
+from subscriptions.services import _inicio_del_dia_utc
 
 
 def reporte_consumo(desde, hasta):
-    inicio = datetime.combine(desde, time.min, tzinfo=timezone.utc)
-    fin = datetime.combine(hasta + timedelta(days=1), time.min, tzinfo=timezone.utc)
+    # Días en hora de Colombia, igual que el informe de ingresos.
+    inicio = _inicio_del_dia_utc(desde)
+    fin = _inicio_del_dia_utc(hasta + timedelta(days=1))
 
     pipeline = [
         {'$match': {'startedAt': {'$gte': inicio, '$lt': fin}}},
