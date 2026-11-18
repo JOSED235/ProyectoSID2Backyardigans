@@ -288,6 +288,29 @@ Datos duplicados. Son pocos y están solo en las colecciones de actividad:
 
 Fallos. Ninguna operación escribe en las dos bases a la vez: contratar, crear o desactivar perfiles solo escriben en PostgreSQL, y el catálogo, Mi lista y la reproducción solo escriben en MongoDB después de leer PostgreSQL. No se necesita una transacción entre motores ni se supone que una confirme o revierta a la otra. Si la base que se debe leer o escribir no responde, la operación se rechaza sin dejar nada a medias. Dentro de MongoDB se escribe primero la sesión y después el progreso, que se puede reconstruir.
 
+### Conciliación de progreso de reproducción (RNF07)
+
+La aplicación cuenta con la función `conciliar_progreso_perfil()`, ubicada en `viewing/services.py`, para detectar y corregir diferencias entre `viewing_sessions` y `viewing_progress`.
+
+`viewing_sessions` conserva el historial de reproducción y se utiliza como fuente para recuperar el estado del progreso. `viewing_progress` almacena la última posición de cada película, documental o episodio por perfil.
+
+La conciliación permite:
+
+- Reconstruir un progreso que no existe.
+- Actualizar un progreso desactualizado.
+- Conservar un progreso más reciente.
+- Evitar registros duplicados.
+- Mantener intacto el historial de sesiones.
+
+La función admite dos modos:
+
+- `aplicar=False`: revisa las diferencias sin modificar documentos.
+- `aplicar=True`: aplica las correcciones identificadas.
+
+La conciliación es una operación independiente; no se ejecuta automáticamente después de cada reproducción. Puede utilizarse cuando se detectan inconsistencias entre las colecciones.
+
+La implementación fue verificada mediante seis pruebas aisladas con colecciones simuladas en memoria, sin modificar datos reales.
+
 ## 5. Cómo se adecuó el MER a cada motor
 
 A PostgreSQL van las entidades con estructura fija, relaciones obligatorias y reglas que necesitan transacciones y restricciones: ACCOUNT, PROFILE, PLAN, SUBSCRIPTION y PAYMENT. Cada entidad es una tabla, cada relación de uno a muchos es una llave foránea en el lado de muchos y la relación uno a uno entre suscripción y pago es una llave foránea única.

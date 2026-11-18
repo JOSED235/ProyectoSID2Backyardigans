@@ -1,3 +1,4 @@
+
 import os
 from pathlib import Path
 
@@ -21,6 +22,7 @@ INSTALLED_APPS = [
     'subscriptions',
     'catalog',
     'viewing',
+    'reports',
 ]
 
 MIDDLEWARE = [
