@@ -1,7 +1,8 @@
 """Servicios de visualización e integración para CineConecta (RF-VIS01, RF-VIS02, RNF06)."""
 
 import uuid
-from datetime import datetime, timezone as dt_timezone
+from datetime import datetime, timedelta, timezone as dt_timezone
+from django.conf import settings
 from django.db import connection
 from django.utils import timezone
 from pymongo.errors import DuplicateKeyError
@@ -701,4 +702,57 @@ def conciliar_progreso_perfil(profile_id, account_id=None, aplicar=False):
                 )
                 if resultado.upserted_id is not None or resultado.modified_count:
                     resumen["actualizados"] += 1
+    return resumen
+
+
+def cerrar_sesiones_inactivas(aplicar=False, ahora=None, session_ids=None):
+    """RNF08: cierra sesiones sin controles recientes conservando su último estado guardado.
+
+    Por defecto realiza una simulación. No agrega tiempo visualizado, no marca
+    reproducciones como completadas y no modifica el progreso actual del perfil.
+    session_ids permite limitar la operación a sesiones específicas durante pruebas.
+    """
+    minutos = int(settings.VIEWING_INACTIVITY_MINUTES)
+    if minutos <= 0:
+        raise ValueError("VIEWING_INACTIVITY_MINUTES debe ser mayor que cero.")
+
+    ahora = ahora or timezone.now()
+    if timezone.is_naive(ahora):
+        ahora = timezone.make_aware(ahora, dt_timezone.utc)
+    limite = ahora - timedelta(minutes=minutos)
+    filtro = {
+        "state": {"$in": ["PLAYING", "PAUSED"]},
+        "lastEventAt": {"$lte": limite},
+    }
+    if session_ids is not None:
+        filtro["_id"] = {"$in": list(session_ids)}
+
+    resumen = {
+        "simulacion": not aplicar,
+        "minutos_inactividad": minutos,
+        "candidatas": 0,
+        "cerradas": 0,
+        "omitidas_por_cambio": 0,
+    }
+
+    for sesion in db.viewing_sessions.find(filtro, {"_id": 1, "state": 1, "lastEventAt": 1}):
+        resumen["candidatas"] += 1
+        if not aplicar:
+            continue
+
+        # Solo cerrar si otro proceso no modificó el estado o el último evento.
+        condicion = {
+            "_id": sesion["_id"],
+            "state": sesion["state"],
+            "lastEventAt": sesion["lastEventAt"],
+        }
+        resultado = db.viewing_sessions.update_one(
+            condicion,
+            {"$set": {"state": "ENDED", "endedAt": ahora}},
+        )
+        if resultado.modified_count:
+            resumen["cerradas"] += 1
+        else:
+            resumen["omitidas_por_cambio"] += 1
+
     return resumen
