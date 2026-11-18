@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Reproductor simulado - {{ sesion.title }}</title>
+  <style>
+    body { font-family: sans-serif; margin: 2rem; max-width: 700px; }
+    .player-box { border: 2px solid #333; background: #222; color: #fff; padding: 1.5rem; border-radius: 8px; margin-bottom: 1.5rem; }
+    .screen { background: #000; border: 1px solid #444; height: 160px; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; margin-bottom: 1rem; border-radius: 4px; }
+    .controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 1rem; }
+    .controls form { margin: 0; }
+    button { padding: 8px 16px; font-size: 1rem; cursor: pointer; border-radius: 4px; border: none; font-weight: bold; }
+    .btn-play { background-color: #28a745; color: white; }
+    .btn-pause { background-color: #ffc107; color: black; }
+    .btn-seek { background-color: #17a2b8; color: white; }
+    .btn-end { background-color: #dc3545; color: white; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .progress-bar { width: 100%; height: 16px; margin-top: 10px; }
+    .metrics { margin-top: 1.5rem; background: #f8f9fa; padding: 1rem; border-radius: 6px; border: 1px solid #ddd; }
+    .badge-playing { color: #28a745; font-weight: bold; }
+    .badge-paused { color: #d39e00; font-weight: bold; }
+    .badge-ended { color: #dc3545; font-weight: bold; }
+    .badge-completed { color: #155724; background: #d4edda; padding: 4px 8px; border-radius: 4px; font-weight: bold; }
+    .mensajes { margin-bottom: 1rem; }
+    .msg-error { color: #dc3545; font-weight: bold; }
+    .msg-success { color: #28a745; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <p><a href="{% url 'home' %}">← Inicio</a> | <a href="{% url 'mi_lista' %}">Mi lista</a></p>
+
+  <h1>Reproducción simulada (RF-VIS05)</h1>
+
+  <div class="mensajes">
+    {% for message in messages %}
+      <p class="msg-{{ message.tags }}">{{ message }}</p>
+    {% endfor %}
+  </div>
+
+  <div class="player-box">
+    <h2>{{ sesion.title }}</h2>
+    <div class="screen">
+      {% if sesion.state == 'PLAYING' %}
+        <span class="badge-playing">▶ REPRODUCIENDO</span>
+      {% elif sesion.state == 'PAUSED' %}
+        <span class="badge-paused">⏸ PAUSADO</span>
+      {% else %}
+        <span class="badge-ended">⏹ FINALIZADO</span>
+      {% endif %}
+    </div>
+
+    <div>
+      <label>Posición: {{ sesion.lastPositionSeconds }}s / {{ sesion.durationSeconds }}s ({{ porcentaje }}%)</label>
+      <progress class="progress-bar" value="{{ sesion.lastPositionSeconds }}" max="{{ sesion.durationSeconds }}"></progress>
+    </div>
+
+    {% if sesion.completed %}
+      <p style="margin-top: 10px;"><span class="badge-completed">✔ Contenido completado (&ge; 90% o finalizado)</span></p>
+    {% endif %}
+
+    <div class="controls">
+      {% if sesion.state != 'ENDED' %}
+        <!-- START -->
+        <form method="post" action="{% url 'control_reproduccion' %}">
+          {% csrf_token %}
+          <input type="hidden" name="session_id" value="{{ sesion.id }}">
+          <input type="hidden" name="control" value="START">
+          <button type="submit" class="btn-play" {% if sesion.state == 'PLAYING' %}disabled{% endif %}>▶ Reanudar</button>
+        </form>
+
+        <!-- PAUSE -->
+        <form method="post" action="{% url 'control_reproduccion' %}">
+          {% csrf_token %}
+          <input type="hidden" name="session_id" value="{{ sesion.id }}">
+          <input type="hidden" name="control" value="PAUSE">
+          <button type="submit" class="btn-pause" {% if sesion.state == 'PAUSED' %}disabled{% endif %}>⏸ Pausar</button>
+        </form>
+
+        <!-- SEEK -->
+        <form method="post" action="{% url 'control_reproduccion' %}" style="display: flex; gap: 5px;">
+          {% csrf_token %}
+          <input type="hidden" name="session_id" value="{{ sesion.id }}">
+          <input type="hidden" name="control" value="SEEK">
+          <input type="number" name="seek_seconds" min="1" max="{{ sesion.durationSeconds }}" placeholder="Segundos" style="width: 90px; padding: 6px;" required>
+          <button type="submit" class="btn-seek">⏩ Saltar</button>
+        </form>
+
+        <!-- END -->
+        <form method="post" action="{% url 'control_reproduccion' %}">
+          {% csrf_token %}
+          <input type="hidden" name="session_id" value="{{ sesion.id }}">
+          <input type="hidden" name="control" value="END">
+          <button type="submit" class="btn-end">⏹ Finalizar</button>
+        </form>
+      {% else %}
+        <p style="color: #bbb;">La sesión ha finalizado. No admite más controles.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="metrics">
+    <h3>Métricas de la sesión (RF-VIS06, RF-VIS07)</h3>
+    <ul>
+      <li><strong>ID de sesión (inmutable):</strong> <code>{{ sesion.id }}</code></li>
+      <li><strong>Tipo de contenido:</strong> {{ sesion.contentType }}</li>
+      <li><strong>Plan al inicio (RF-VIS06):</strong> Plan ID {{ sesion.planIdAtStart }}</li>
+      <li><strong>Tiempo visualizado real (watchedSeconds):</strong> {{ sesion.watchedSeconds }} segundos (acumulado real, saltos excluidos)</li>
+      <li><strong>Última posición (lastPositionSeconds):</strong> {{ sesion.lastPositionSeconds }} segundos</li>
+      <li><strong>Estado actual:</strong> {{ sesion.state }}</li>
+      <li><strong>Completado:</strong> {{ sesion.completed }}</li>
+    </ul>
+  </div>
+
+</body>
+</html>

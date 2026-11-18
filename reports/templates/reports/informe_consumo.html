@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Reporte de consumo</title>
+</head>
+<body>
+    <h1>Reporte de consumo por plan y tipo de contenido</h1>
+    <form method="get">
+        <label>Desde <input type="date" name="desde" value="{{ desde }}" required></label>
+        <label>Hasta <input type="date" name="hasta" value="{{ hasta }}" required></label>
+        <button type="submit">Consultar</button>
+    </form>
+    {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+    {% if consultado %}
+        <p>Total de sesiones: {{ total_sesiones }}. Tiempo consumido: {{ total_minutos }} minutos.</p>
+        <table border="1" cellpadding="6">
+            <thead><tr><th>Plan</th><th>Tipo de contenido</th><th>Sesiones</th><th>Segundos consumidos</th><th>Minutos consumidos</th></tr></thead>
+            <tbody>
+                {% for fila in filas %}
+                    <tr><td>{{ fila.plan }}</td><td>{{ fila.tipo }}</td><td>{{ fila.sesiones }}</td><td>{{ fila.segundos }}</td><td>{{ fila.minutos }}</td></tr>
+                {% empty %}
+                    <tr><td colspan="5">No hay sesiones en este período.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <p><a href="?desde={{ desde }}&amp;hasta={{ hasta }}&amp;formato=csv">Exportar CSV</a></p>
+    {% endif %}
+</body>
+</html>
