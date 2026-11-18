@@ -58,7 +58,7 @@ CREATE INDEX ix_subs_plan ON subscriptions (planId);
 CREATE INDEX ix_profiles_account_active ON profiles (accountId) WHERE isActive = '1';
 ```
 
-Estas sentencias todavía no se han ejecutado contra una base real. Deben probarse al crear el script de la base.
+Estas sentencias están en `sql/postgres/01_esquema.sql` y se probaron contra PostgreSQL 18 el 17-11-2026: `04_casos_invalidos.sql` comprueba cada restricción. Catálogo completo en `docs/catalogo-objetos-relacional.md`; medición del índice de pagos en `docs/comparacion-indices-postgres.md`.
 
 ### Reglas que se resuelven con transacciones
 

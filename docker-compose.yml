@@ -1,0 +1,54 @@
+# Entorno completo de desarrollo. Toma usuario, contraseña, base y puertos del .env.
+#   docker compose up -d --build   arranca PostgreSQL, MongoDB y la aplicación (http://localhost:${WEB_PORT}, 8000 por defecto)
+#   docker compose exec web python manage.py <comando>
+#   docker compose down -v         borra todo con sus datos (la próxima vez se recargan 01 y 02)
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: ${PG_USER}
+      POSTGRES_PASSWORD: ${PG_PASSWORD}
+      POSTGRES_DB: ${PG_DB}
+    ports:
+      - "${PG_PORT}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+      # Solo se ejecutan cuando el volumen está vacío (primer arranque).
+      - ./sql/postgres/01_esquema.sql:/docker-entrypoint-initdb.d/01_esquema.sql:ro
+      - ./sql/postgres/02_datos.sql:/docker-entrypoint-initdb.d/02_datos.sql:ro
+      # Montado para ejecutar 03 a 06 con psql dentro del contenedor.
+      - ./sql/postgres:/sql:ro
+    healthcheck:
+      # Por TCP: durante la carga inicial el servidor solo escucha por socket, así que espera a 01 y 02.
+      test: ["CMD-SHELL", "pg_isready -h localhost -U ${PG_USER} -d ${PG_DB}"]
+      interval: 2s
+      retries: 30
+
+  mongo:
+    image: mongo:8
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodata:/data/db
+
+  web:
+    build: .
+    env_file: .env
+    environment:
+      # Dentro de la red de Docker las bases se llaman por el nombre del servicio.
+      PG_HOST: postgres
+      PG_PORT: "5432"
+      MONGO_URI: mongodb://mongo:27017
+    ports:
+      - "${WEB_PORT:-8000}:8000"
+    volumes:
+      - .:/app  # recarga el código al guardar
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_started
+
+volumes:
+  pgdata:
+  mongodata:

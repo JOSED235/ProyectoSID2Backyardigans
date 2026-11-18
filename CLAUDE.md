@@ -5,7 +5,9 @@ Este archivo resume el estado del proyecto para no tener que analizar todo el re
 
 ## Ubicación
 
-Copia de trabajo de Jose David: `D:\devJose\ProyectoSID2Backyardigans` (copiada el 2026-11-17 desde `G:\Mi unidad\01_Universidad\06_Sexto Semestre\SID2\ProyectoSID2Backyardigans`). Se trabaja en `D:`: Google Drive hace muy lento el venv y algunos comandos (`unzip` se cuelga). La carpeta de Drive queda como estaba al copiar; sincronizar mediante git, no copiando archivos.
+Copia de trabajo de Jose David: `C:\JoseDev\TrabajosUniversidad\ProyectoSID2Backyardigans` (antes `D:\devJose\...`, que no existe en este equipo). No trabajar en la carpeta de Google Drive (`G:\Mi unidad\01_Universidad\06_Sexto Semestre\SID2\...`): hace muy lento el venv y `unzip` se cuelga. Sincronizar mediante git, no copiando archivos.
+
+Entorno: `docker compose up -d --build` levanta `postgres` (18), `mongo` (8) y `web` (Django, `Dockerfile`, código montado con recarga). `web` recibe `PG_HOST=postgres`, `PG_PORT=5432` y `MONGO_URI=mongodb://mongo:27017` desde `docker-compose.yml`; el `.env` queda para el equipo. El `.env` local de Jose David usa `PG_PORT=5433` (hay un PostgreSQL 16 local) y `WEB_PORT=8001` (otro programa ocupa el 8000). El primer arranque ejecuta `01` y `02`; los demás scripts con `MSYS_NO_PATHCONV=1 docker compose exec -T postgres psql -U postgres -d cineconecta -f /sql/<script>.sql`. Empezar de cero: `docker compose down -v`.
 
 ## Qué es
 
@@ -39,12 +41,14 @@ Stack: Python 3.12, Django 5.2, psycopg 3, PyMongo, bcrypt, python-dotenv.
 División por módulos verticales: cada persona tiene backend, pantallas, datos de prueba y un tema de la rúbrica que defender en la sustentación individual. `[x]` hecho, `[~]` en curso o parcial, `[ ]` pendiente.
 
 **Jose David: base relacional, suscripciones y pagos** (`sql/postgres/`, `subscriptions/`)
-- [~] Scripts en `sql/postgres/`: `01_esquema.sql` (tablas del anexo + CHECKs, exclusión de solapes, índices), `02_datos.sql` (5 cuentas de prueba, contraseña `clave12345`), `03_volumen.sql` (20 000 cuentas, 120 000 suscripciones y pagos), `04_casos_invalidos.sql` (10 rechazos esperados, revierte todo). Escritos, **sin ejecutar todavía** contra una base real.
-- [~] Contratación en `subscriptions/services.py` (`contratar`: `FOR UPDATE` sobre la cuenta, rechazo si hay suscripción con `endsAt > ahora`, si sobran perfiles o si el pago se rechaza; inserta suscripción y pago en un `transaction.atomic`). Pantalla `/suscripcion/planes/`. **Sin probar.**
-- [~] `python manage.py demo_contratacion concurrencia|fallo --email ...` (RNF04, RNF05). **Sin probar.**
-- [ ] Informe de ingresos por plan (RF-ADM03).
-- [ ] Comparación antes y después de una consulta en PostgreSQL (RNF09).
-- [ ] Entrega previa: catálogo de objetos de la base relacional.
+- [x] Scripts en `sql/postgres/`: `01_esquema.sql`, `02_datos.sql` (5 cuentas, contraseña `clave12345`), `03_volumen.sql` (20 000 cuentas, 120 000 suscripciones y pagos), `04_casos_invalidos.sql` (10 rechazos, todos con la restricción esperada). Ejecutados el 2026-11-17 en Docker.
+- [x] Contratación en `subscriptions/services.py` (`contratar`) y pantalla `/suscripcion/planes/`. Probada por HTTP: rechazos por perfiles de sobra, pago rechazado y suscripción vigente; contratación aceptada.
+- [x] `python manage.py demo_contratacion concurrencia|fallo --email ...` (RNF04, RNF05). Probado: B espera el bloqueo y se rechaza; el fallo no deja registros. Para repetir: `docker compose down -v && docker compose up -d`.
+- [x] Informe de ingresos por plan (RF-ADM03) y CSV (RF-ADM05 para ingresos): `informe_ingresos` en services, `/suscripcion/informes/ingresos/?desde=&hasta=&formato=csv`. Los días se interpretan en `America/Bogota` y se convierten a UTC (`_inicio_del_dia_utc`). Exige `request.session['admin_id']`, que debe guardar el login de administradores de Juli (nota en el README).
+- [x] Comparación antes y después (RNF09, RP19): `05_indices_antes_despues.sql`, `ix_payments_paidat`, 38 a 16 ms (mediana), `Seq Scan` a `Bitmap Index Scan`. Documento: `docs/comparacion-indices-postgres.md`.
+- [x] Entrega previa: catálogo de objetos (RP16) en `docs/catalogo-objetos-relacional.md`, comprobado con `06_catalogo.sql`. Sin vistas ni procedimientos (justificado en el documento).
+- [x] Prueba automática por HTTP: `scripts/prueba_suscripciones.py` (necesita base recién cargada). Ver la tabla "Probar suscripciones" del README.
+- Pendiente de Jose David: solo la reflexión sobre IA (parte propia) y el ensayo de la sustentación, que son de todos.
 
 **Juli: cuentas, perfiles y seguridad** (`accounts/`)
 - [~] Esqueleto, conexión a las dos bases y `.env` hechos (RNF16). Faltan los usuarios de BD con privilegios mínimos (RNF17).
@@ -81,8 +85,9 @@ División por módulos verticales: cada persona tiene backend, pantallas, datos 
 
 - Tipos del anexo (imagen en el enunciado): `INTEGER`, `VARCHAR2(n)`, `NUMBER(12,2)`, `TIMESTAMP`, `CHAR(1)`. Nombres de restricciones del anexo: `pk_*`, `fk_subs_account`, `fk_subs_plan`, `fk_profiles_account`, `fk_payments_subscription`, `uq_payments_subscription`, `uq_payments_reference`, `uq_plans_name`, `ux_accounts_email_ci`, `ux_profiles_name_ci`.
 - `USE_TZ = True`: Django pone la sesión de PostgreSQL en UTC. Las fechas se guardan en UTC en columnas `TIMESTAMP` (sin zona).
-- Python: usar `.venv\Scripts\python.exe` (venv creado en `D:` con `requirements.txt`). Fuera del venv usar `py -3.12`; el alias `python` no existe. PostgreSQL 18 está instalado en `C:\Program Files\PostgreSQL\18\bin`.
+- Python: usar `.venv\Scripts\python.exe` (venv creado con `requirements.txt`). Fuera del venv usar `py -3.12`; el alias `python` no existe. En este equipo hay un PostgreSQL 16 local (servicio `postgresql-16`, detenido, requiere admin); se usa el de Docker. La consola de Git Bash muestra mal las tildes de `manage.py` (usar `PYTHONIOENCODING=utf-8`).
 
 ## Bitácora de sesiones
 
 - 2026-11-17: repaso general del proyecto; se crea este archivo. Se agregan las tareas por persona. Jose David: scripts de PostgreSQL, servicio y pantalla de contratación, comando de demostración. Se activa `django.contrib.messages` en settings (sin tablas, guarda en la sesión). README actualizado (scripts SQL, cuentas de prueba, avance). Repo copiado a `D:\devJose\ProyectoSID2Backyardigans`. Falta `.env` local con la contraseña de PostgreSQL para probar.
+- 2026-11-17 (2): repo ahora en `C:\JoseDev\...`. Entorno completo en Docker (`Dockerfile`, `docker-compose.yml`, `.dockerignore`, `WEB_PORT`). Scripts 01 a 06 ejecutados; contratación, demos e informe probados dentro de Docker. Corregido: el informe tomaba los días en UTC (ahora hora de Colombia) y los planes sin pagos salían como `0` en vez de `0.00`. Catálogo de objetos y documento de índices escritos. Se quita del README la sección temporal "Probar el login sin el script de las tablas". Parte de Jose David terminada.

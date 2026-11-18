@@ -1,6 +1,8 @@
 import uuid
+from datetime import datetime, time, timezone as dt_timezone
 
 from django.db import IntegrityError, connection, transaction
+from django.utils import timezone
 
 
 class ContratacionRechazada(Exception):
@@ -98,3 +100,39 @@ def contratar(account_id, plan_id, pago_aprobado):
         raise
 
     return subscription_id
+
+
+def _inicio_del_dia_utc(dia):
+    """Medianoche del día en la zona de la aplicación (America/Bogota), en UTC sin zona como paidAt."""
+    return timezone.make_aware(datetime.combine(dia, time.min)).astimezone(dt_timezone.utc).replace(tzinfo=None)
+
+
+def informe_ingresos(desde, hasta=None):
+    """Ingresos por plan (RF-ADM03): pagos desde el día desde (incluido) hasta el día hasta (excluido).
+
+    Los días se toman en hora de Colombia. Sin hasta no hay límite superior.
+    Incluye los planes sin pagos en el periodo.
+    """
+    filtro = 'pa.paidAt >= %s'
+    params = [_inicio_del_dia_utc(desde)]
+    if hasta is not None:
+        filtro += ' AND pa.paidAt < %s'
+        params.append(_inicio_del_dia_utc(hasta))
+    with connection.cursor() as cur:
+        # Agrega los pagos antes de unir con plans para que el filtro use ix_payments_paidat.
+        cur.execute(
+            'SELECT pl.planId, pl.name, COALESCE(t.total, 0)::numeric(12,2), COALESCE(t.cantidad, 0)'
+            ' FROM plans pl LEFT JOIN ('
+            '   SELECT s.planId, SUM(pa.amount) AS total, COUNT(*) AS cantidad'
+            '   FROM payments pa JOIN subscriptions s ON s.subscriptionId = pa.subscriptionId'
+            f'  WHERE {filtro}'
+            '   GROUP BY s.planId'
+            ' ) t ON t.planId = pl.planId'
+            ' ORDER BY pl.price',
+            params,
+        )
+        filas = [
+            {'plan_id': r[0], 'plan': r[1], 'total': r[2], 'suscripciones': r[3]}
+            for r in cur.fetchall()
+        ]
+    return filas, sum(f['total'] for f in filas)

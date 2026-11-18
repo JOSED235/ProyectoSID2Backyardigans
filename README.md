@@ -14,13 +14,38 @@ Aplicación web con Django, PostgreSQL y MongoDB.
 | `templates/` | Plantillas HTML | |
 | `docs/` | Enunciado, requerimientos y modelo de datos | |
 
-## Requisitos
+## Opción A: todo en Docker (recomendada)
 
-- Python 3.12
-- PostgreSQL
-- MongoDB
+Solo hace falta Docker Desktop. No hay que instalar Python, PostgreSQL ni MongoDB.
 
-## Instalación
+1. Copiar `.env.example` como `.env` y llenar `DJANGO_SECRET_KEY` (cualquier texto largo y aleatorio), `PG_USER` y `PG_PASSWORD` (los que quiera: Docker crea ese usuario).
+2. Si ya tiene un PostgreSQL local en el 5432, poner `PG_PORT=5433`. Si el 8000 está ocupado, poner `WEB_PORT=8001`.
+3. Con Docker Desktop abierto, desde la carpeta del proyecto:
+
+```bash
+docker compose up -d --build
+```
+
+Levanta tres contenedores: `postgres` (PostgreSQL 18), `mongo` (MongoDB 8) y `web` (Django). La aplicación queda en http://localhost:8000 (o el `WEB_PORT`) y se recarga sola al guardar el código. El primer arranque crea las tablas y carga los datos de prueba (`01` y `02`).
+
+| Para | Comando |
+|---|---|
+| Ver los registros de Django | `docker compose logs -f web` |
+| Correr un comando de Django | `docker compose exec web python manage.py <comando>` |
+| Ejecutar un script SQL | `docker compose exec postgres psql -U postgres -d cineconecta -f /sql/03_volumen.sql` |
+| Abrir psql | `docker compose exec postgres psql -U postgres -d cineconecta` |
+| Abrir mongosh | `docker compose exec mongo mongosh cineconecta` |
+| Detener sin borrar datos | `docker compose stop` |
+| Empezar de cero (borra los datos) | `docker compose down -v` y luego `docker compose up -d --build` |
+| Reconstruir tras cambiar `requirements.txt` | `docker compose up -d --build` |
+
+En Git Bash, anteponer `MSYS_NO_PATHCONV=1` a los comandos con rutas `/sql/...` para que no las cambie. Cambie `postgres` por su `PG_USER` si usa otro.
+
+Dentro de Docker la aplicación se conecta a las bases por el nombre del servicio (`postgres`, `mongo`). `docker-compose.yml` reemplaza `PG_HOST`, `PG_PORT` y `MONGO_URI` del `.env` solo para el contenedor `web`. Desde el equipo (pgAdmin, Compass o el venv) se usan `localhost`, el `PG_PORT` y el 27017.
+
+## Opción B: en el equipo
+
+Requisitos: Python 3.12, PostgreSQL y MongoDB. Si quiere, las bases pueden seguir en Docker (`docker compose up -d postgres mongo`) y Django en el venv.
 
 ```bash
 py -3.12 -m venv .venv
@@ -53,6 +78,8 @@ psql -U postgres -d cineconecta -f sql/postgres/02_datos.sql
 | `02_datos.sql` | Planes y cinco cuentas de prueba (contraseña `clave12345`). |
 | `03_volumen.sql` | Opcional: 20 000 cuentas y 120 000 suscripciones y pagos para medir índices. |
 | `04_casos_invalidos.sql` | Intenta 10 inserciones inválidas y muestra el error de cada una. No deja cambios. |
+| `05_indices_antes_despues.sql` | Después de `03`: plan de ejecución y tiempo del informe de ingresos sin y con `ix_payments_paidat` (RNF09). No deja cambios. |
+| `06_catalogo.sql` | Lista columnas, restricciones, índices, extensiones, vistas y rutinas desde el diccionario de PostgreSQL (RP16). |
 
 Cuentas de prueba:
 
@@ -78,31 +105,9 @@ python manage.py runserver
 
 `pip install` solo hace falta cuando alguien agregó una librería nueva a `requirements.txt`. La aplicación queda en http://localhost:8000. No hace falta correr `migrate`.
 
-## Probar el login sin el script de las tablas
+## Probar el login
 
-Mientras no esté el script que crea las tablas, el login se puede probar con una base aparte, para no ensuciar `cineconecta`. En pgAdmin, crear la base:
-
-```sql
-CREATE DATABASE cineconecta_prueba;
-```
-
-Conectado a `cineconecta_prueba`, crear la tabla y una cuenta de prueba (correo `ana@prueba.com`, contraseña `clave12345`):
-
-```sql
-CREATE TABLE accounts (
-  accountId SERIAL PRIMARY KEY,
-  fullName VARCHAR(150) NOT NULL,
-  email VARCHAR(254) NOT NULL,
-  passwordHash VARCHAR(255) NOT NULL,
-  createdAt TIMESTAMP NOT NULL DEFAULT now()
-);
-
-INSERT INTO accounts (fullName, email, passwordHash)
-VALUES ('Ana Prueba', 'ana@prueba.com',
-        '$2b$12$dpxczZMLvVioTnJOWo7.x.MHMZfvMRYney1/HKkBXaY9HOmnmVAK.');
-```
-
-En el `.env` cambiar `PG_DB=cineconecta_prueba`, correr el servidor y entrar a http://localhost:8000/cuenta/login/. Al terminar, volver a poner `PG_DB=cineconecta`.
+Con los datos de prueba cargados, entrar a http://localhost:8000/cuenta/login/.
 
 Para probar:
 
@@ -112,6 +117,22 @@ Para probar:
 | Un correo que no existe | "Credenciales inválidas" |
 | `ana@prueba.com` y `clave12345` | Vuelve al inicio con "Hola, Ana Prueba" |
 | Botón "Cerrar sesión" | Vuelve a mostrar "Iniciar sesión" |
+
+## Probar suscripciones, pagos e informe de ingresos
+
+Con Docker (con el venv, quitar `docker compose exec web`). Las pruebas que contratan dejan suscripciones vigentes: para repetirlas, empezar de cero con `docker compose down -v` y `docker compose up -d --build`.
+
+| Qué | Comando o paso | Qué debe pasar |
+|---|---|---|
+| Contratar en pantalla | Entrar con `elena@prueba.com` a `/suscripcion/planes/` | Básico y Estándar se rechazan (sobran perfiles); con pago rechazado no se registra nada; Premium se acepta; un segundo intento se rechaza por suscripción vigente |
+| Prueba automática de lo anterior y del informe | `docker compose exec -T web sh -c "python manage.py shell < scripts/prueba_suscripciones.py"` | Termina con `OK: todas las comprobaciones pasaron.` |
+| Dos contrataciones simultáneas (RNF05) | `docker compose exec web python manage.py demo_contratacion concurrencia --email carla@prueba.com` | Una solicitud crea la suscripción y la otra espera el bloqueo y se rechaza; queda 1 suscripción con 1 pago |
+| Fallo antes del commit (RNF04) | `docker compose exec web python manage.py demo_contratacion fallo --email bruno@prueba.com` | Inserta suscripción y pago, falla y no queda nada |
+| Restricciones de la base | `docker compose exec postgres psql -U postgres -d cineconecta -f /sql/04_casos_invalidos.sql` | 10 errores, cada uno con la restricción indicada |
+| Índice antes y después (RNF09) | Ejecutar `/sql/03_volumen.sql` y luego `/sql/05_indices_antes_despues.sql` | `Seq Scan` sin el índice, `Bitmap Index Scan on ix_payments_paidat` con él |
+| Informe de ingresos | `/suscripcion/informes/ingresos/?desde=AAAA-MM-DD&hasta=AAAA-MM-DD` | Tabla por plan con total general y enlace a CSV. Responde 403 hasta que exista el login de administradores (ver Avances) |
+
+Documentos de esta parte: `docs/catalogo-objetos-relacional.md` (RP16) y `docs/comparacion-indices-postgres.md` (RNF09, RP19).
 
 ## Uso de las bases en el código
 
@@ -165,3 +186,14 @@ Cada uno agrega aquí lo que va terminando.
   - `python manage.py demo_contratacion fallo --email bruno@prueba.com`: fallo antes del commit, sin registros parciales.
 - Se activó `django.contrib.messages` para mostrar el resultado de la contratación. No crea tablas.
 - Pendiente: informe de ingresos por plan, comparación de índices y catálogo de objetos de la base relacional.
+
+**17/11/2026 - Jose David: pruebas, informe de ingresos, índices, catálogo y Docker**
+
+- Entorno completo en Docker: `docker-compose.yml` levanta PostgreSQL 18, MongoDB 8 y la aplicación (`Dockerfile`). Ver "Opción A".
+- Scripts `01` a `05` ejecutados en PostgreSQL 18. Los 10 casos inválidos fallan con la restricción esperada.
+- Contratación probada en pantalla y con `scripts/prueba_suscripciones.py`. Las dos demostraciones funcionan: la segunda solicitud espera el bloqueo y se rechaza, y el fallo no deja registros.
+- Informe Ingresos por plan en `/suscripcion/informes/ingresos/` (RF-ADM03), con rango de fechas y exportación a CSV (RF-ADM05 para este informe). Los días se toman en hora de Colombia: un pago de las 7 p. m. del 17 se guarda como el 18 en UTC pero cuenta en el 17.
+- Comparación de índices (RNF09): con `ix_payments_paidat` el informe de una semana (4 666 de 120 009 pagos) baja de 38 a 16 ms (mediana de cuatro corridas). Detalle y planes en `docs/comparacion-indices-postgres.md`.
+- Catálogo de objetos de la base relacional (RP16, entrega previa) en `docs/catalogo-objetos-relacional.md`, comprobado contra la base con `06_catalogo.sql`.
+- **Para Juli:** el informe exige `request.session['admin_id']`. El login de administradores debe guardar ahí el identificador del administrador de MongoDB; mientras tanto el informe responde 403 a todos. La prueba automática lo simula.
+- **Para Samuel:** la exportación a CSV del informe de consumo puede seguir el mismo formato de `informe_ingresos_view` en `subscriptions/views.py`: UTF-8, separador coma, con encabezados y `text/csv`.
