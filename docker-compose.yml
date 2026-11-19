@@ -49,6 +49,23 @@ services:
       mongo:
         condition: service_started
 
+  # RNF08: cada 5 minutos cierra las sesiones de reproducción sin actividad (VIEWING_INACTIVITY_MINUTES).
+  viewing-cleanup:
+    build: .
+    env_file: .env
+    environment:
+      PG_HOST: postgres
+      PG_PORT: "5432"
+      MONGO_URI: mongodb://mongo:27017
+    volumes:
+      - .:/app
+    command: sh -c "while true; do python manage.py cerrar_sesiones_inactivas --aplicar; sleep 300; done"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_started
+
 volumes:
   pgdata:
   mongodata:

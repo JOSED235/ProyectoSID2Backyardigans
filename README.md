@@ -26,11 +26,12 @@ Solo hace falta Docker Desktop. No hay que instalar Python, PostgreSQL ni MongoD
 docker compose up -d --build
 ```
 
-Levanta tres contenedores: `postgres` (PostgreSQL 18), `mongo` (MongoDB 8) y `web` (Django). La aplicación queda en http://localhost:8000 (o el `WEB_PORT`) y se recarga sola al guardar el código. El primer arranque crea las tablas y carga los datos de prueba (`01` y `02`).
+Levanta cuatro contenedores: `postgres` (PostgreSQL 18), `mongo` (MongoDB 8), `web` (Django) y `viewing-cleanup`, que cada 5 minutos cierra las reproducciones sin actividad (RNF08). La aplicación queda en http://localhost:8000 (o el `WEB_PORT`) y se recarga sola al guardar el código. El primer arranque crea las tablas y carga los datos de prueba (`01` y `02`).
 
 | Para | Comando |
 |---|---|
 | Ver los registros de Django | `docker compose logs -f web` |
+| Ver los cierres por inactividad | `docker compose logs -f viewing-cleanup` |
 | Correr un comando de Django | `docker compose exec web python manage.py <comando>` |
 | Ejecutar un script SQL | `docker compose exec postgres psql -U postgres -d cineconecta -f /sql/03_volumen.sql` |
 | Abrir psql | `docker compose exec postgres psql -U postgres -d cineconecta` |
@@ -197,3 +198,12 @@ Cada uno agrega aquí lo que va terminando.
 - Catálogo de objetos de la base relacional (RP16, entrega previa) en `docs/catalogo-objetos-relacional.md`, comprobado contra la base con `06_catalogo.sql`.
 - **Para Juli:** el informe exige `request.session['admin_id']`. El login de administradores debe guardar ahí el identificador del administrador de MongoDB; mientras tanto el informe responde 403 a todos. La prueba automática lo simula.
 - **Para Samuel:** la exportación a CSV del informe de consumo puede seguir el mismo formato de `informe_ingresos_view` en `subscriptions/views.py`: UTF-8, separador coma, con encabezados y `text/csv`.
+
+**18/11/2026 - Samuel: visualización, informe de consumo y fallos (PR #1 y #2)**
+
+- Mi lista, autorización de reproducción contra las dos bases, reproducción simulada (START, PAUSE, SEEK, END), sesiones, progreso y Continuar viendo en `viewing/`.
+- Conciliación de progreso (RNF07) y respuesta 503 cuando una de las bases no responde (RNF08).
+- Informe de consumo en `/reportes/consumo/` (RF-ADM04) con CSV: por plan vigente al iniciar la sesión y tipo de contenido, con sesiones, perfiles distintos y minutos con dos decimales. Los días se toman en hora de Colombia.
+- Cierre por inactividad (RNF08): `python manage.py cerrar_sesiones_inactivas` simula y con `--aplicar` cierra las sesiones `PLAYING` o `PAUSED` sin controles en `VIEWING_INACTIVITY_MINUTES` (30 por defecto), conservando la última posición. En Docker lo ejecuta `viewing-cleanup` cada 5 minutos. Escenarios POSTGRES_CAIDO, MONGO_CAIDO e INTERRUPCION en `docs/manejo-fallos-rnf08.md`.
+- Datos de prueba: `docker compose exec -T web sh -c "python manage.py shell < scripts/semilla_mongo.py"`.
+- Pruebas: `docker compose exec -T web sh -c "python manage.py shell < scripts/prueba_<nombre>.py"` para `autorizacion`, `mi_lista`, `reproduccion`, `continuar_viendo`, `fallos_bd`, `reporte_consumo` y `sesiones_inactivas`. La de conciliación se corre aparte: `docker compose exec -T web sh -c "DJANGO_SETTINGS_MODULE=cineconecta.settings PYTHONPATH=/app python scripts/prueba_conciliacion.py"`. Todas pasan.

@@ -4,7 +4,7 @@ from datetime import date
 from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import render
 
-from .services import reporte_consumo
+from .services import formatear_minutos, reporte_consumo
 
 
 def informe_consumo_view(request):
@@ -23,22 +23,45 @@ def informe_consumo_view(request):
     except ValueError:
         contexto['error'] = 'Use fechas con formato AAAA-MM-DD.'
         return render(request, 'reports/informe_consumo.html', contexto)
+
     if hasta < desde:
         contexto['error'] = 'La fecha final no puede ser anterior a la inicial.'
         return render(request, 'reports/informe_consumo.html', contexto)
 
     filas, total_sesiones, total_segundos = reporte_consumo(desde, hasta)
+
     if request.GET.get('formato') == 'csv':
         respuesta = HttpResponse(content_type='text/csv; charset=utf-8')
         respuesta['Content-Disposition'] = f'attachment; filename="consumo_{desde_txt}_{hasta_txt}.csv"'
         writer = csv.writer(respuesta)
-        writer.writerow(['planId', 'planName', 'contentType', 'sesiones', 'watchedSeconds', 'minutosConsumidos'])
+        writer.writerow([
+            'planId', 'planName', 'contentType',
+            'sesiones', 'perfilesDistintos',
+            'watchedSeconds', 'minutosConsumidos'
+        ])
+
         for fila in filas:
-            writer.writerow([fila['plan_id'], fila['plan'], fila['tipo'], fila['sesiones'], fila['segundos'], fila['minutos']])
-        writer.writerow(['', 'Total general', '', total_sesiones, total_segundos, round(total_segundos / 60, 2)])
+            writer.writerow([
+                fila['plan_id'],
+                fila['plan'],
+                fila['tipo'],
+                fila['sesiones'],
+                fila['perfiles_distintos'],
+                fila['segundos'],
+                fila['minutos'],
+            ])
+
+        writer.writerow([
+            '', 'Total general', '', total_sesiones, '',
+            total_segundos, formatear_minutos(total_segundos)
+        ])
         return respuesta
 
-    contexto.update(filas=filas, total_sesiones=total_sesiones,
-                    total_segundos=total_segundos, total_minutos=round(total_segundos / 60, 2),
-                    consultado=True)
+    contexto.update(
+        filas=filas,
+        total_sesiones=total_sesiones,
+        total_segundos=total_segundos,
+        total_minutos=formatear_minutos(total_segundos),
+        consultado=True
+    )
     return render(request, 'reports/informe_consumo.html', contexto)

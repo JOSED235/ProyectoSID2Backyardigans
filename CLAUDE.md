@@ -7,7 +7,7 @@ Este archivo resume el estado del proyecto para no tener que analizar todo el re
 
 Copia de trabajo de Jose David: `C:\JoseDev\TrabajosUniversidad\ProyectoSID2Backyardigans` (antes `D:\devJose\...`, que no existe en este equipo). No trabajar en la carpeta de Google Drive (`G:\Mi unidad\01_Universidad\06_Sexto Semestre\SID2\...`): hace muy lento el venv y `unzip` se cuelga. Sincronizar mediante git, no copiando archivos.
 
-Entorno: `docker compose up -d --build` levanta `postgres` (18), `mongo` (8) y `web` (Django, `Dockerfile`, código montado con recarga). `web` recibe `PG_HOST=postgres`, `PG_PORT=5432` y `MONGO_URI=mongodb://mongo:27017` desde `docker-compose.yml`; el `.env` queda para el equipo. El `.env` local de Jose David usa `PG_PORT=5433` (hay un PostgreSQL 16 local) y `WEB_PORT=8001` (otro programa ocupa el 8000). El primer arranque ejecuta `01` y `02`; los demás scripts con `MSYS_NO_PATHCONV=1 docker compose exec -T postgres psql -U postgres -d cineconecta -f /sql/<script>.sql`. Empezar de cero: `docker compose down -v`.
+Entorno: `docker compose up -d --build` levanta `postgres` (18), `mongo` (8), `web` (Django, `Dockerfile`, código montado con recarga) y `viewing-cleanup` (cada 300 s ejecuta `cerrar_sesiones_inactivas --aplicar`, RNF08). `web` y `viewing-cleanup` reciben `PG_HOST=postgres`, `PG_PORT=5432` y `MONGO_URI=mongodb://mongo:27017` desde `docker-compose.yml`; el `.env` queda para el equipo. El `.env` local de Jose David usa `PG_PORT=5433` (hay un PostgreSQL 16 local) y `WEB_PORT=8001` (otro programa ocupa el 8000). El primer arranque ejecuta `01` y `02`; los demás scripts con `MSYS_NO_PATHCONV=1 docker compose exec -T postgres psql -U postgres -d cineconecta -f /sql/<script>.sql`. Empezar de cero: `docker compose down -v`.
 
 ## Qué es
 
@@ -36,7 +36,7 @@ Stack: Python 3.12, Django 5.2, psycopg 3, PyMongo, bcrypt, python-dotenv.
 - Código y textos en español; nombres de tablas y columnas en inglés como el anexo.
 - Commits sin coautoría de Claude.
 
-## Tareas por persona (estado al 2026-11-17)
+## Tareas por persona (estado al 2026-11-18)
 
 División por módulos verticales: cada persona tiene backend, pantallas, datos de prueba y un tema de la rúbrica que defender en la sustentación individual. `[x]` hecho, `[~]` en curso o parcial, `[ ]` pendiente.
 
@@ -66,10 +66,9 @@ División por módulos verticales: cada persona tiene backend, pantallas, datos 
 
 **Samuel: actividad de visualización e integración** (`viewing/`, `reports/`)
 - [x] PR #1 fusionado el 2026-11-17 (rama `feat/visualizacion-integracion`): Mi lista, autorización de reproducción en las dos bases, reproducción simulada (START/PAUSE/SEEK/END), sesiones, progreso, Continuar viendo, conciliación de progreso (RNF07, `conciliar_progreso_perfil`), respuestas 503 ante caída de una base (RNF08) e informe de consumo con CSV en `/reportes/consumo/`.
-- Datos de prueba: `docker compose exec -T web sh -c "python manage.py shell < scripts/semilla_mongo.py"` (4 contenidos). Pruebas: `scripts/prueba_*.py` con el mismo comando; `prueba_conciliacion.py` se corre con `DJANGO_SETTINGS_MODULE=cineconecta.settings PYTHONPATH=/app python scripts/prueba_conciliacion.py` (bajo `manage.py shell` no ejecuta nada). Las 7 pasaron.
-- [ ] RF-ADM04: al informe de consumo le falta la columna `perfilesDistintos` (perfiles únicos que iniciaron reproducciones); hoy cuenta sesiones. Minutos como decimal 12,2.
-- [ ] RNF08: falta cerrar por inactividad las sesiones sin cierre, con la última posición guardada, y documentar los escenarios POSTGRES_CAIDO, MONGO_CAIDO e INTERRUPCION (el 503 ya está).
-- [ ] Datos de prueba: sesiones históricas de cuentas que cambiaron de plan, para que el informe muestre el plan vigente al iniciar cada sesión (rúbrica: casos históricos).
+- Datos de prueba: `docker compose exec -T web sh -c "python manage.py shell < scripts/semilla_mongo.py"` (4 contenidos). Pruebas: `scripts/prueba_*.py` con el mismo comando; `prueba_conciliacion.py` se corre con `DJANGO_SETTINGS_MODULE=cineconecta.settings PYTHONPATH=/app python scripts/prueba_conciliacion.py` (bajo `manage.py shell` no ejecuta nada). Las 8 pasaron el 2026-11-18.
+- [x] PR #2 fusionado el 2026-11-18: RF-ADM04 con `perfilesDistintos` (`$addToSet`) y minutos `Decimal` a dos decimales (`formatear_minutos`); RNF08 con `cerrar_sesiones_inactivas` en `viewing/services.py` (simula por defecto, `--aplicar` cierra; condición optimista sobre `state` y `lastEventAt`; no toca `viewing_progress`), `VIEWING_INACTIVITY_MINUTES` (30) y `docs/manejo-fallos-rnf08.md`. Pruebas `prueba_reporte_consumo.py` (incluye un perfil con dos planes históricos) y `prueba_sesiones_inactivas.py`.
+- [~] Datos de prueba: la prueba del informe crea sesiones temporales de un perfil con dos planes, pero `semilla_mongo.py` no deja sesiones históricas permanentes para mostrar en la sustentación (rúbrica: casos históricos).
 
 **Entre todos**
 - [x] Elegir lenguaje y framework: Python con Django.
@@ -93,3 +92,4 @@ División por módulos verticales: cada persona tiene backend, pantallas, datos 
 - 2026-11-17 (2): repo ahora en `C:\JoseDev\...`. Entorno completo en Docker (`Dockerfile`, `docker-compose.yml`, `.dockerignore`, `WEB_PORT`). Scripts 01 a 06 ejecutados; contratación, demos e informe probados dentro de Docker. Corregido: el informe tomaba los días en UTC (ahora hora de Colombia) y los planes sin pagos salían como `0` en vez de `0.00`. Catálogo de objetos y documento de índices escritos. Se quita del README la sección temporal "Probar el login sin el script de las tablas". Parte de Jose David terminada.
 - 2026-11-17 (3): revisado y fusionado el PR #1 de Samuel (visualización, reportes, conciliación). Todas sus pruebas pasan en Docker.
 - 2026-11-17 (4): el informe de consumo ahora toma los días en hora de Colombia (reutiliza `_inicio_del_dia_utc`); quitadas líneas en blanco al inicio de `settings.py` y dos `urls.py`. Revisados RF-ADM04 y RNF08 contra la especificación: quedan tres pendientes de Samuel.
+- 2026-11-18: revisado y fusionado el PR #2 de Samuel (RF-ADM04 perfiles distintos, RNF08 cierre por inactividad). Conflicto en `reports/services.py` con el cambio de hora de Colombia: se conservan ambos. El documento de RNF08 describía el servicio `viewing-cleanup` pero no estaba en `docker-compose.yml`; se agregó. README con la sección de avances de Samuel. Las 8 pruebas de visualización y reportes pasan en Docker (`prueba_suscripciones` no se corrió: necesita base recién cargada).
