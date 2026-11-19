@@ -6,9 +6,12 @@ Inserta contenidos de prueba respetando el esquema de docs/modelo-de-datos.md:
 - Serie con temporadas y episodios (ageRating 12, PUBLISHED)
 - Contenido retirado del catálogo (status RETIRED)
 
-Crea además los índices requeridos para my_list.
+Crea además los índices requeridos para my_list y sesiones históricas de
+cuentas que cambiaron de plan (ana: Básico a Estándar; diego: Básico a Premium),
+para que el informe de consumo muestre el plan vigente al iniciar cada sesión.
 """
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from django.db import connection
 from cineconecta.mongo import db
 
 CONTENIDOS_PRUEBA = [
@@ -128,4 +131,64 @@ def cargar():
 
     print(f"Catálogo en MongoDB listo: {insertados} creados, {actualizados} actualizados.")
 
+
+# (correo, perfil, contenido, episodio, tipo, duración en segundos) por cuenta que cambió de plan.
+SESIONES_HISTORICAS = [
+    ("ana@prueba.com", "Ana", "c1000000-0000-0000-0000-000000000001", None, "MOVIE", 95 * 60),
+    ("diego@prueba.com", "Diego", "c1000000-0000-0000-0000-000000000003",
+     "e1000000-0000-0000-0000-000000000001", "SERIES", 48 * 60),
+]
+
+
+def cargar_sesiones_historicas():
+    """Una sesión terminada dentro de cada suscripción ya iniciada de la cuenta.
+
+    Las fechas salen de PostgreSQL porque 02_datos.sql las calcula desde el momento de la carga.
+    Los _id son fijos: volver a ejecutar reemplaza las mismas sesiones. No toca viewing_progress.
+    """
+    ahora = datetime.now(timezone.utc)
+    cargadas = 0
+    for correo, perfil, contenido, episodio, tipo, duracion in SESIONES_HISTORICAS:
+        with connection.cursor() as cur:
+            cur.execute(
+                """SELECT a.accountId, p.profileId, s.subscriptionId, s.planId, s.startsAt
+                   FROM accounts a
+                   JOIN profiles p ON p.accountId = a.accountId AND p.name = %s
+                   JOIN subscriptions s ON s.accountId = a.accountId
+                   WHERE a.email = %s AND s.startsAt < %s
+                   ORDER BY s.startsAt""",
+                [perfil, correo, ahora.replace(tzinfo=None)],
+            )
+            filas = cur.fetchall()
+        for account_id, profile_id, subscription_id, plan_id, inicio_subs in filas:
+            # Tres días después del inicio de la suscripción, sin pasar de una hora antes de ahora.
+            inicio = min(inicio_subs.replace(tzinfo=timezone.utc) + timedelta(days=3), ahora - timedelta(hours=1))
+            visto = duracion // 2 if plan_id == 1 else duracion
+            fin = inicio + timedelta(seconds=visto)
+            db.viewing_sessions.replace_one(
+                {"_id": f"historica-{subscription_id}"},
+                {
+                    "profileId": profile_id,
+                    "accountId": account_id,
+                    "contentId": contenido,
+                    "episodeId": episodio,
+                    "contentType": tipo,
+                    "subscriptionIdAtStart": subscription_id,
+                    "planIdAtStart": plan_id,
+                    "startedAt": inicio,
+                    "endedAt": fin,
+                    "state": "ENDED",
+                    "lastEventAt": fin,
+                    "watchedSeconds": visto,
+                    "lastPositionSeconds": visto,
+                    "durationSeconds": duracion,
+                    "completed": visto >= duracion,
+                },
+                upsert=True,
+            )
+            cargadas += 1
+    print(f"Sesiones históricas con cambio de plan: {cargadas}.")
+
+
 cargar()
+cargar_sesiones_historicas()
