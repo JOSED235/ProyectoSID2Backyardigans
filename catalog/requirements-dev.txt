@@ -1,0 +1,5 @@
+# Dependencias para correr las pruebas del catálogo sin MongoDB real.
+#   .venv\Scripts\python.exe -m pip install -r catalog/requirements-dev.txt
+#   .venv\Scripts\python.exe -m unittest discover -s catalog/tests -t .
+-r ../requirements.txt
+mongomock==4.3.0
