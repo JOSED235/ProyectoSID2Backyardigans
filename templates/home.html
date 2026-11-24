@@ -11,6 +11,7 @@
     <p>Hola, {{ request.session.account_name }}</p>
     <p><a href="{% url 'planes' %}">Planes y suscripción</a></p>
     <p><a href="{% url 'mi_lista' %}">Mi lista</a></p>
+    <p><a href="{% url 'catalogo_buscar' %}">Buscar en el catálogo</a></p>
     <form method="post" action="{% url 'logout' %}">
       {% csrf_token %}
       <button type="submit">Cerrar sesión</button>

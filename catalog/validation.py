@@ -15,14 +15,15 @@ ANIO_MINIMO = 1888
 MAX_TITULO = 200
 MAX_SINOPSIS = 2000
 
-_UUID4 = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
+_UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 _PAIS = re.compile(r"^[A-Z]{2}$")
 _IDIOMA = re.compile(r"^[a-z]{2}$")
 _URL_HTTPS = re.compile(r"^https://[^\s/]+\.[^\s/]+(/\S*)?$")
 
 
-def es_uuid4(valor):
-    return isinstance(valor, str) and bool(_UUID4.match(valor))
+def es_uuid(valor):
+    """Formato UUID canónico. Los ids nuevos son v4; los demo de la semilla de visualización son fijos."""
+    return isinstance(valor, str) and bool(_UUID.match(valor))
 
 
 def _es_entero(v):
@@ -198,8 +199,8 @@ def _serie(doc, e, exigir_ids):
             _texto(ep, "synopsis", e, ruta=f"{rep}.synopsis")
             _entero_positivo(ep, "durationMinutes", e, f"{rep}.durationMinutes")
             if "episodeId" in ep:
-                if not es_uuid4(ep["episodeId"]):
-                    e.add(f"{rep}.episodeId", "debe ser un UUID v4")
+                if not es_uuid(ep["episodeId"]):
+                    e.add(f"{rep}.episodeId", "debe ser un UUID")
                 elif ep["episodeId"] in ids_episodio:  # RF-CAT09
                     e.add(f"{rep}.episodeId", "episodeId repetido dentro de la serie")
                 ids_episodio.add(ep.get("episodeId"))
@@ -228,8 +229,8 @@ def validar_contenido(doc, anio_actual, *, exigir_ids=True):
         _serie(doc, e, exigir_ids)
     if tipo in ("MOVIE", "DOCUMENTARY") and "seasons" in doc:
         e.add("seasons", "solo las series tienen temporadas")
-    if exigir_ids and not es_uuid4(doc.get("_id")):
-        e.add("contentId", "debe ser un UUID v4")
+    if exigir_ids and not es_uuid(doc.get("_id")):
+        e.add("contentId", "debe ser un UUID")
     return e.lista
 
 
