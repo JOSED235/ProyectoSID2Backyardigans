@@ -119,6 +119,23 @@ Para probar:
 | `ana@prueba.com` y `clave12345` | Vuelve al inicio con "Hola, Ana Prueba" |
 | Botón "Cerrar sesión" | Vuelve a mostrar "Iniciar sesión" |
 
+## Probar el login de administradores
+
+Primero crear el administrador de prueba en MongoDB (se puede repetir, no lo duplica):
+
+```bash
+docker compose exec -T web sh -c "python manage.py shell < scripts/semilla_admin.py"
+```
+
+Entrar a http://localhost:8000/cuenta/admin/login/:
+
+| Qué escribir | Qué debe pasar |
+|---|---|
+| `admin@cineconecta.com` y una contraseña equivocada | "Credenciales inválidas" |
+| `ana@prueba.com` y `clave12345` (es cliente, no administrador) | "Credenciales inválidas" |
+| `admin@cineconecta.com` y `clave12345` | Vuelve al inicio con los enlaces a los dos informes |
+| Abrir `/suscripcion/informes/ingresos/` o `/reportes/consumo/` como cliente o sin sesión | 403 |
+
 ## Probar suscripciones, pagos e informe de ingresos
 
 Con Docker (con el venv, quitar `docker compose exec web`). Las pruebas que contratan dejan suscripciones vigentes: para repetirlas, empezar de cero con `docker compose down -v` y `docker compose up -d --build`.
@@ -207,3 +224,11 @@ Cada uno agrega aquí lo que va terminando.
 - Cierre por inactividad (RNF08): `python manage.py cerrar_sesiones_inactivas` simula y con `--aplicar` cierra las sesiones `PLAYING` o `PAUSED` sin controles en `VIEWING_INACTIVITY_MINUTES` (30 por defecto), conservando la última posición. En Docker lo ejecuta `viewing-cleanup` cada 5 minutos. Escenarios POSTGRES_CAIDO, MONGO_CAIDO e INTERRUPCION en `docs/manejo-fallos-rnf08.md`.
 - Datos de prueba: `docker compose exec -T web sh -c "python manage.py shell < scripts/semilla_mongo.py"`. Carga 4 contenidos y una sesión terminada por cada suscripción de ana (Básico y luego Estándar) y de diego (Básico y luego Premium). Así el informe de consumo de septiembre a noviembre muestra a un mismo perfil en planes distintos. Se puede repetir: reemplaza las mismas sesiones.
 - Pruebas: `docker compose exec -T web sh -c "python manage.py shell < scripts/prueba_<nombre>.py"` para `autorizacion`, `mi_lista`, `reproduccion`, `continuar_viendo`, `fallos_bd`, `reporte_consumo` y `sesiones_inactivas`. La de conciliación se corre aparte: `docker compose exec -T web sh -c "DJANGO_SETTINGS_MODULE=cineconecta.settings PYTHONPATH=/app python scripts/prueba_conciliacion.py"`. Todas pasan.
+
+**24/11/2026 - Juli: login de administradores (RF-ADM01, RF-ADM02)**
+
+- `/cuenta/admin/login/` busca el correo en la colección `admins` de MongoDB y compara la contraseña con bcrypt.
+- Si es correcto guarda `admin_id` en la sesión. Los informes de ingresos y consumo y la administración del catálogo ya lo revisan en el servidor (RNF02): un cliente o alguien sin sesión recibe 403.
+- Al iniciar sesión, como cliente o como administrador, se borra la sesión anterior para que no queden mezcladas.
+- `scripts/semilla_admin.py` crea `admin@cineconecta.com` (contraseña `clave12345`) y el índice único sobre `email`.
+- Pendiente: registro, perfiles, historial de suscripciones y pagos, control de acceso a otra cuenta y usuarios de base de datos con privilegios mínimos (RNF17).

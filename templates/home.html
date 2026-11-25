@@ -15,8 +15,17 @@
       {% csrf_token %}
       <button type="submit">Cerrar sesión</button>
     </form>
+  {% elif request.session.admin_id %}
+    <p>Administrador: {{ request.session.admin_email }}</p>
+    <p><a href="{% url 'informe_ingresos' %}">Informe de ingresos</a></p>
+    <p><a href="{% url 'informe_consumo' %}">Informe de consumo</a></p>
+    <form method="post" action="{% url 'logout' %}">
+      {% csrf_token %}
+      <button type="submit">Cerrar sesión</button>
+    </form>
   {% else %}
     <p><a href="{% url 'login' %}">Iniciar sesión</a></p>
+    <p><a href="{% url 'admin_login' %}">Acceso de administradores</a></p>
   {% endif %}
 </body>
 </html>
