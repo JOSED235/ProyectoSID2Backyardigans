@@ -136,6 +136,27 @@ Entrar a http://localhost:8000/cuenta/admin/login/:
 | `admin@cineconecta.com` y `clave12345` | Vuelve al inicio con los enlaces a los dos informes |
 | Abrir `/suscripcion/informes/ingresos/` o `/reportes/consumo/` como cliente o sin sesión | 403 |
 
+## Probar perfiles
+
+Entrar como `ana@prueba.com` (plan Estándar: máximo 3 perfiles, tiene 2 activos) y abrir http://localhost:8000/cuenta/perfiles/:
+
+| Qué hacer | Qué debe pasar |
+|---|---|
+| Ver la lista | Aparecen Ana y Niños. Tomás no, porque está inactivo |
+| Crear un perfil llamado `niños` | "Ya existe un perfil con ese nombre en la cuenta" |
+| Crear un perfil con otro nombre | Se crea (ahora tiene 3 de 3) |
+| Crear otro más | "Su plan permite 3 perfiles activos y ya tiene 3" |
+| Seleccionar un perfil | El inicio muestra "Perfil: nombre". Mi lista y la reproducción usan ese perfil |
+| Editar nombre o clasificación | Se guarda. Con un nombre repetido da el mismo error de arriba |
+| Desactivar | Desaparece de la lista; la fila sigue en la base con `isActive = '0'` |
+| Entrar como `carla@prueba.com` y crear un perfil | "Se requiere una suscripción vigente" |
+
+Prueba automática, incluidas dos creaciones simultáneas con un solo cupo (RNF15). Borra al final los perfiles que crea:
+
+```bash
+docker compose exec -T web sh -c "python manage.py shell < scripts/prueba_perfiles.py"
+```
+
 ## Probar suscripciones, pagos e informe de ingresos
 
 Con Docker (con el venv, quitar `docker compose exec web`). Las pruebas que contratan dejan suscripciones vigentes: para repetirlas, empezar de cero con `docker compose down -v` y `docker compose up -d --build`.
@@ -232,3 +253,15 @@ Cada uno agrega aquí lo que va terminando.
 - Al iniciar sesión, como cliente o como administrador, se borra la sesión anterior para que no queden mezcladas.
 - `scripts/semilla_admin.py` crea `admin@cineconecta.com` (contraseña `clave12345`) y el índice único sobre `email`.
 - Pendiente: registro, perfiles, historial de suscripciones y pagos, control de acceso a otra cuenta y usuarios de base de datos con privilegios mínimos (RNF17).
+
+**24/11/2026 - Juli: perfiles (RF-PER01 a 07, RNF15, RF-CUE06)**
+
+- `/cuenta/perfiles/`: lista los perfiles activos de la cuenta y crea nuevos. Desde ahí se editan, desactivan y seleccionan. La lógica está en `accounts/perfiles.py`.
+- Crear un perfil bloquea la fila de la cuenta con `SELECT ... FOR UPDATE`, revisa que haya suscripción vigente y cuenta los perfiles activos antes de insertar. Si llegan dos creaciones a la vez con un solo cupo, la segunda espera a que la primera termine, luego ve el plan lleno y se rechaza (RNF15). Es el mismo mecanismo de la contratación.
+- El nombre repetido lo detecta el índice `ux_profiles_name_ci` de la base (sin importar mayúsculas).
+- Desactivar solo cambia `isActive` a `'0'`; no se borra nada y su actividad en MongoDB queda igual.
+- Seleccionar guarda `profile_id` en la sesión, que es lo que leen Mi lista y la reproducción.
+- Todas las consultas filtran por el `accountId` de la sesión. Un perfil de otra cuenta responde 404, sin revelar si existe (RF-CUE06).
+- `scripts/prueba_perfiles.py`: 11 pruebas, todas pasan.
+- **Para Samuel:** `prueba_reproduccion.py` falla en `main` porque espera 2 sesiones históricas y la semilla ahora crea 5 (y cada corrida agrega más).
+- Pendiente: registro, historial de suscripciones y pagos, y usuarios de base de datos con privilegios mínimos (RNF17).

@@ -9,6 +9,8 @@
 
   {% if request.session.account_id %}
     <p>Hola, {{ request.session.account_name }}</p>
+    {% if request.session.profile_name %}<p>Perfil: {{ request.session.profile_name }}</p>{% endif %}
+    <p><a href="{% url 'perfiles' %}">Perfiles</a></p>
     <p><a href="{% url 'planes' %}">Planes y suscripción</a></p>
     <p><a href="{% url 'mi_lista' %}">Mi lista</a></p>
     <form method="post" action="{% url 'logout' %}">

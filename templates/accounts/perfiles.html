@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Perfiles - CineConecta</title>
+</head>
+<body>
+  <h1>¿Quién está viendo?</h1>
+
+  {% if error %}
+    <p style="color: red;">{{ error }}</p>
+  {% endif %}
+
+  {% for p in perfiles %}
+    <p>
+      <strong>{{ p.name }}</strong> (hasta {{ p.max_age }}+)
+      {% if request.session.profile_id == p.id %}- seleccionado{% endif %}
+    </p>
+    <form method="post" action="{% url 'perfil_seleccionar' p.id %}" style="display: inline;">
+      {% csrf_token %}
+      <button type="submit">Seleccionar</button>
+    </form>
+    <a href="{% url 'perfil_editar' p.id %}">Editar</a>
+    <form method="post" action="{% url 'perfil_desactivar' p.id %}" style="display: inline;">
+      {% csrf_token %}
+      <button type="submit">Desactivar</button>
+    </form>
+  {% empty %}
+    <p>No tiene perfiles activos.</p>
+  {% endfor %}
+
+  <h2>Nuevo perfil</h2>
+  <form method="post">
+    {% csrf_token %}
+    <p><label>Nombre<br><input name="name" maxlength="60" required></label></p>
+    <p>
+      <label>Clasificación máxima<br>
+        <select name="max_age">
+          {% for c in clasificaciones %}<option value="{{ c }}">{{ c }}+</option>{% endfor %}
+        </select>
+      </label>
+    </p>
+    <button type="submit">Crear</button>
+  </form>
+
+  <p><a href="{% url 'home' %}">Volver</a></p>
+</body>
+</html>
