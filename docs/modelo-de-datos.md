@@ -228,6 +228,37 @@ Está separado de las sesiones porque responden preguntas distintas. Las sesione
 
 Índices propuestos: único `{ profileId: 1, contentId: 1, episodeId: 1 }` y `{ profileId: 1, completed: 1, lastActivityAt: -1 }` para Continuar viendo.
 
+### Validadores de las colecciones de visualización
+
+Las colecciones `my_list`, `viewing_sessions` y `viewing_progress` utilizan validadores `$jsonSchema` definidos en `scripts/aplicar_validadores_mongo.py`. Se aplican con `validationLevel: "strict"` y `validationAction: "error"`, de modo que MongoDB rechaza inserciones y actualizaciones inválidas con el código 121.
+
+| Colección | Campos obligatorios | Restricciones principales |
+| --- | --- | --- |
+| `my_list` | `profileId`, `contentId`, `addedAt` | Perfil entero positivo, contenido string y fecha BSON date. |
+| `viewing_sessions` | `_id`, `profileId`, `accountId`, `contentId`, `episodeId`, `contentType`, `subscriptionIdAtStart`, `planIdAtStart`, `startedAt`, `endedAt`, `state`, `lastEventAt`, `watchedSeconds`, `lastPositionSeconds`, `durationSeconds`, `completed` | Identificadores relacionales enteros positivos, segundos enteros no negativos, estados PLAYING, PAUSED o ENDED y completado booleano. |
+| `viewing_progress` | `profileId`, `contentId`, `episodeId`, `contentType`, `lastPositionSeconds`, `durationSeconds`, `completed`, `completedAt`, `lastActivityAt`, `lastSessionId` | Perfil entero positivo, segundos enteros no negativos, completado booleano y última sesión string. |
+
+Los enteros admiten los tipos BSON `int` y `long`. Los identificadores de contenido y sesión son strings. `contentType` admite MOVIE, SERIES y DOCUMENTARY. `episodeId` admite string o null; `endedAt` y `completedAt` admiten date o null. En sesiones, `completedAt` es opcional; en progreso es obligatorio aunque puede ser null. Las demás fechas son BSON date, no strings ISO. Se permiten campos adicionales. Los índices únicos existentes se conservan.
+
+Los validadores comprueban la estructura de cada documento, pero no sustituyen las verificaciones de existencia de referencias entre PostgreSQL y MongoDB ni las reglas de autorización y transición de estados de la aplicación.
+
+#### Instalación y verificación
+
+Con los servicios Docker activos, ejecutar desde la raíz del repositorio:
+
+```bash
+docker compose exec -T web sh -c "python manage.py shell < scripts/aplicar_validadores_mongo.py"
+docker compose exec -T web sh -c "python manage.py shell < scripts/prueba_validadores_mongo.py"
+```
+
+El script de instalación comprueba los documentos existentes antes de aplicar los validadores. Crea las colecciones ausentes o actualiza las existentes mediante `collMod`, sin eliminar documentos. Puede ejecutarse nuevamente; si detecta documentos incompatibles en la comprobación previa, interrumpe el proceso. La instalación es explícita y debe realizarse en cada entorno que aún no tenga los validadores.
+
+#### Resultados de pruebas
+
+Se verificaron los tres validadores activos en MongoDB, con 56 casos de inserción y actualización: 5 inserciones válidas y 51 rechazos esperados por campos ausentes, tipos incorrectos, valores fuera del dominio o cantidades negativas. Los documentos temporales se eliminaron al finalizar.
+
+También se ejecutaron 66 casos de regresión distribuidos entre Mi lista (9), autorización (12), reproducción (12), Continuar viendo (7), reporte de consumo y CSV (10), conciliación (6), fallos simulados de bases de datos (5) y sesiones inactivas (5). Todos pasaron. La conciliación se verificó con colecciones simuladas en memoria. Los scripts de reporte de consumo y sesiones inactivas se ajustaron para que sus documentos temporales cumplieran los nuevos esquemas, sin modificar la lógica de negocio.
+
 ### admins
 
 ```json
