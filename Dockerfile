@@ -6,7 +6,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY catalog/requirements-dev.txt catalog/
+# Incluye mongomock para las pruebas del catálogo (catalog/tests).
+RUN pip install --no-cache-dir -r catalog/requirements-dev.txt
 COPY . .
 
 EXPOSE 8000

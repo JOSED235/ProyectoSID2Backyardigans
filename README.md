@@ -26,12 +26,15 @@ Solo hace falta Docker Desktop. No hay que instalar Python, PostgreSQL ni MongoD
 docker compose up -d --build
 ```
 
-Levanta cuatro contenedores: `postgres` (PostgreSQL 18), `mongo` (MongoDB 8), `web` (Django) y `viewing-cleanup`, que cada 5 minutos cierra las reproducciones sin actividad (RNF08). La aplicación queda en http://localhost:8000 (o el `WEB_PORT`) y se recarga sola al guardar el código. El primer arranque crea las tablas y carga los datos de prueba (`01` y `02`).
+Levanta `postgres` (PostgreSQL 18), `mongo` (MongoDB 8), `web` (Django), `viewing-cleanup`, que cada 5 minutos cierra las reproducciones sin actividad (RNF08), y `semillas`, que carga MongoDB y termina. La aplicación queda en http://localhost:8000 (o el `WEB_PORT`) y se recarga sola al guardar el código. El primer arranque crea las tablas y carga los datos de prueba de PostgreSQL (`01` y `02`).
+
+`semillas` corre en cada `up` y no duplica datos: validador e índices de `contents` (`catalog.setup_db`), el administrador `admin@cineconecta.com` / `clave12345` (`semilla_admin.py`), los contenidos demo y las sesiones históricas (`semilla_mongo.py`) y 500 contenidos de volumen (`catalog.seed --total 500`). Al terminar, `docker compose ps -a` lo muestra como `Exited (0)`. Si falla: `docker compose logs semillas`. La imagen incluye `mongomock`, así que las pruebas del catálogo corren con `docker compose exec web python -m unittest discover -s catalog/tests -t .`.
 
 | Para | Comando |
 |---|---|
 | Ver los registros de Django | `docker compose logs -f web` |
 | Ver los cierres por inactividad | `docker compose logs -f viewing-cleanup` |
+| Volver a cargar MongoDB | `docker compose up semillas` |
 | Correr un comando de Django | `docker compose exec web python manage.py <comando>` |
 | Ejecutar un script SQL | `docker compose exec postgres psql -U postgres -d cineconecta -f /sql/03_volumen.sql` |
 | Abrir psql | `docker compose exec postgres psql -U postgres -d cineconecta` |
