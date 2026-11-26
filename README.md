@@ -119,6 +119,60 @@ Para probar:
 | `ana@prueba.com` y `clave12345` | Vuelve al inicio con "Hola, Ana Prueba" |
 | Botón "Cerrar sesión" | Vuelve a mostrar "Iniciar sesión" |
 
+## Probar el registro
+
+Entrar a http://localhost:8000/cuenta/registro/ (o "Crear cuenta" en el inicio):
+
+| Qué escribir | Qué debe pasar |
+|---|---|
+| Contraseña de menos de 8 caracteres o correo mal escrito | Mensaje de error (400) |
+| `ANA@prueba.com` como correo | "El correo ya está registrado" (409) |
+| Datos nuevos y válidos | Crea la cuenta, inicia sesión y vuelve al inicio con "Hola, nombre" |
+
+La cuenta nueva no tiene suscripción, así que para crear perfiles primero hay que contratar un plan. Prueba automática (borra al final la cuenta que crea):
+
+```bash
+docker compose exec -T web sh -c "python manage.py shell < scripts/prueba_registro.py"
+```
+
+## Probar el login de administradores
+
+Primero crear el administrador de prueba en MongoDB (se puede repetir, no lo duplica):
+
+```bash
+docker compose exec -T web sh -c "python manage.py shell < scripts/semilla_admin.py"
+```
+
+Entrar a http://localhost:8000/cuenta/admin/login/:
+
+| Qué escribir | Qué debe pasar |
+|---|---|
+| `admin@cineconecta.com` y una contraseña equivocada | "Credenciales inválidas" |
+| `ana@prueba.com` y `clave12345` (es cliente, no administrador) | "Credenciales inválidas" |
+| `admin@cineconecta.com` y `clave12345` | Vuelve al inicio con los enlaces a los dos informes |
+| Abrir `/suscripcion/informes/ingresos/` o `/reportes/consumo/` como cliente o sin sesión | 403 |
+
+## Probar perfiles
+
+Entrar como `ana@prueba.com` (plan Estándar: máximo 3 perfiles, tiene 2 activos) y abrir http://localhost:8000/cuenta/perfiles/:
+
+| Qué hacer | Qué debe pasar |
+|---|---|
+| Ver la lista | Aparecen Ana y Niños. Tomás no, porque está inactivo |
+| Crear un perfil llamado `niños` | "Ya existe un perfil con ese nombre en la cuenta" |
+| Crear un perfil con otro nombre | Se crea (ahora tiene 3 de 3) |
+| Crear otro más | "Su plan permite 3 perfiles activos y ya tiene 3" |
+| Seleccionar un perfil | El inicio muestra "Perfil: nombre". Mi lista y la reproducción usan ese perfil |
+| Editar nombre o clasificación | Se guarda. Con un nombre repetido da el mismo error de arriba |
+| Desactivar | Desaparece de la lista; la fila sigue en la base con `isActive = '0'` |
+| Entrar como `carla@prueba.com` y crear un perfil | "Se requiere una suscripción vigente" |
+
+Prueba automática, incluidas dos creaciones simultáneas con un solo cupo (RNF15). Borra al final los perfiles que crea:
+
+```bash
+docker compose exec -T web sh -c "python manage.py shell < scripts/prueba_perfiles.py"
+```
+
 ## Probar suscripciones, pagos e informe de ingresos
 
 Con Docker (con el venv, quitar `docker compose exec web`). Las pruebas que contratan dejan suscripciones vigentes: para repetirlas, empezar de cero con `docker compose down -v` y `docker compose up -d --build`.
@@ -251,6 +305,35 @@ Cada uno agrega aquí lo que va terminando.
 - Datos de prueba: `docker compose exec -T web sh -c "python manage.py shell < scripts/semilla_mongo.py"`. Carga 4 contenidos y una sesión terminada por cada suscripción de ana (Básico y luego Estándar) y de diego (Básico y luego Premium). Así el informe de consumo de septiembre a noviembre muestra a un mismo perfil en planes distintos. Se puede repetir: reemplaza las mismas sesiones.
 - Pruebas: `docker compose exec -T web sh -c "python manage.py shell < scripts/prueba_<nombre>.py"` para `autorizacion`, `mi_lista`, `reproduccion`, `continuar_viendo`, `fallos_bd`, `reporte_consumo` y `sesiones_inactivas`. La de conciliación se corre aparte: `docker compose exec -T web sh -c "DJANGO_SETTINGS_MODULE=cineconecta.settings PYTHONPATH=/app python scripts/prueba_conciliacion.py"`. Todas pasan.
 
+**24/11/2026 - Juli: login de administradores (RF-ADM01, RF-ADM02)**
+
+- `/cuenta/admin/login/` busca el correo en la colección `admins` de MongoDB y compara la contraseña con bcrypt.
+- Si es correcto guarda `admin_id` en la sesión. Los informes de ingresos y consumo y la administración del catálogo ya lo revisan en el servidor (RNF02): un cliente o alguien sin sesión recibe 403.
+- Al iniciar sesión, como cliente o como administrador, se borra la sesión anterior para que no queden mezcladas.
+- `scripts/semilla_admin.py` crea `admin@cineconecta.com` (contraseña `clave12345`) y el índice único sobre `email`.
+- Pendiente: registro, perfiles, historial de suscripciones y pagos, control de acceso a otra cuenta y usuarios de base de datos con privilegios mínimos (RNF17).
+
+**24/11/2026 - Juli: perfiles (RF-PER01 a 07, RNF15, RF-CUE06)**
+
+- `/cuenta/perfiles/`: lista los perfiles activos de la cuenta y crea nuevos. Desde ahí se editan, desactivan y seleccionan. La lógica está en `accounts/perfiles.py`.
+- Crear un perfil bloquea la fila de la cuenta con `SELECT ... FOR UPDATE`, revisa que haya suscripción vigente y cuenta los perfiles activos antes de insertar. Si llegan dos creaciones a la vez con un solo cupo, la segunda espera a que la primera termine, luego ve el plan lleno y se rechaza (RNF15). Es el mismo mecanismo de la contratación.
+- El nombre repetido lo detecta el índice `ux_profiles_name_ci` de la base (sin importar mayúsculas).
+- Desactivar solo cambia `isActive` a `'0'`; no se borra nada y su actividad en MongoDB queda igual.
+- Seleccionar guarda `profile_id` en la sesión, que es lo que leen Mi lista y la reproducción.
+- Todas las consultas filtran por el `accountId` de la sesión. Un perfil de otra cuenta responde 404, sin revelar si existe (RF-CUE06).
+- `scripts/prueba_perfiles.py`: 11 pruebas, todas pasan.
+- **Para Samuel:** `prueba_reproduccion.py` falla en `main` porque espera 2 sesiones históricas y la semilla ahora crea 5 (y cada corrida agrega más).
+- Pendiente: registro, historial de suscripciones y pagos, y usuarios de base de datos con privilegios mínimos (RNF17).
+
+**25/11/2026 - Juli: registro de cuentas (RF-CUE01 a 03)**
+
+- `/cuenta/registro/` valida nombre (1 a 150), correo (formato y máximo 254) y contraseña (mínimo 8). Si algo está mal responde 400.
+- El correo se guarda en minúscula. Si ya existe, el índice `ux_accounts_email_ci` rechaza el `INSERT` y se responde 409 "El correo ya está registrado".
+- La contraseña se guarda solo como hash bcrypt de costo 12 con sal incluida. Las vistas de registro y login usan `sensitive_post_parameters`, así la contraseña no aparece en los reportes de error de Django.
+- Al registrarse queda con la sesión iniciada.
+- El login con credenciales inválidas ahora responde 401, como pide RF-CUE04.
+- `scripts/prueba_registro.py`: 5 pruebas, todas pasan. Las de perfiles y las de Samuel siguen pasando.
+- Pendiente: historial de suscripciones y pagos (RF-CUE05) y usuarios de base de datos con privilegios mínimos (RNF17).
 **24/11/2026 - Ivan: catálogo en MongoDB**
 
 - Colección `contents` con validador `$jsonSchema` (`oneOf` por tipo y atributos adicionales permitidos) y 5 índices (`catalog/setup_db.py`).

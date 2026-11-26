@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Crear cuenta - CineConecta</title>
+</head>
+<body>
+  <h1>Crear cuenta</h1>
+
+  {% if error %}
+    <p style="color: red;">{{ error }}</p>
+  {% endif %}
+
+  <form method="post">
+    {% csrf_token %}
+    <p>
+      <label>Nombre completo<br>
+        <input name="full_name" maxlength="150" value="{{ datos.full_name }}" required></label>
+    </p>
+    <p>
+      <label>Correo<br>
+        <input type="email" name="email" maxlength="254" value="{{ datos.email }}" required></label>
+    </p>
+    <p>
+      <label>Contraseña (mínimo 8 caracteres)<br>
+        <input type="password" name="password" minlength="8" required></label>
+    </p>
+    <button type="submit">Crear cuenta</button>
+  </form>
+
+  <p>¿Ya tiene cuenta? <a href="{% url 'login' %}">Iniciar sesión</a></p>
+</body>
+</html>
