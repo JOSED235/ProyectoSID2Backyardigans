@@ -22,7 +22,7 @@ antigua = ahora - timedelta(minutes=minutos + 5)
 reciente = ahora - timedelta(minutes=max(1, minutos // 2))
 prefijo = f'rnf08-test-{uuid.uuid4()}'
 ids = [f'{prefijo}-{nombre}' for nombre in ('inactiva', 'pausada', 'reciente', 'anterior', 'nueva')]
-perfil = f'{prefijo}-perfil'
+perfil = (uuid.uuid4().int % (2**62)) + 1
 contenido = f'{prefijo}-contenido'
 
 
@@ -30,10 +30,11 @@ def sesion(identificador, estado, fecha, posicion, vistos, episodio=None):
     return {
         '_id': identificador,
         'profileId': perfil,
-        'accountId': f'{prefijo}-cuenta',
+        'accountId': perfil,
+        'subscriptionIdAtStart': 1,
         'contentId': contenido,
         'episodeId': episodio,
-        'contentType': 'MOVIE',
+        'contentType': 'SERIES' if episodio is not None else 'MOVIE',
         'planIdAtStart': 1,
         'startedAt': fecha - timedelta(minutes=1),
         'lastEventAt': fecha,
@@ -60,6 +61,9 @@ try:
         'contentId': contenido,
         'episodeId': 'episodio-prueba',
         'lastSessionId': ids[4],
+        'contentType': 'SERIES',
+        'durationSeconds': 3600,
+        'completedAt': None,
         'lastPositionSeconds': 500,
         'watchedSeconds': 450,
         'lastActivityAt': reciente,

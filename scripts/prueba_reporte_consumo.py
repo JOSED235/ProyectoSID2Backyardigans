@@ -1,4 +1,3 @@
-
 """Pruebas de reporte de consumo y exportación CSV (RF-ADM04/05).
 
 Ejecutar:
@@ -9,7 +8,7 @@ Inserta únicamente sesiones temporales con IDs únicos y las elimina en finally
 import csv
 import io
 import uuid
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
 from django.conf import settings
@@ -31,7 +30,7 @@ url = '/reportes/consumo/'
 params = {'desde': desde.isoformat(), 'hasta': hasta.isoformat()}
 prefijo = 'test-reporte-' + uuid.uuid4().hex
 ids = [prefijo + '-' + str(i) for i in range(5)]
-perfil_prueba = 'perfil-reporte-' + uuid.uuid4().hex
+perfil_prueba = (uuid.uuid4().int % (2**62)) + 1
 
 with connection.cursor() as cur:
     cur.execute('SELECT planId, name FROM plans ORDER BY planId LIMIT 2')
@@ -87,6 +86,21 @@ documentos = [
         'watchedSeconds': 30,
     },
 ]
+
+# Completar las sesiones temporales con los campos del esquema documental.
+for documento in documentos:
+    documento.update({
+        'accountId': perfil_prueba,
+        'subscriptionIdAtStart': 1 if documento['planIdAtStart'] == plan_a else 2,
+        'contentId': prefijo + '-contenido-' + documento['contentType'],
+        'episodeId': prefijo + '-episodio' if documento['contentType'] == 'SERIES' else None,
+        'durationSeconds': 3600,
+        'lastPositionSeconds': documento['watchedSeconds'],
+        'lastEventAt': documento['startedAt'] + timedelta(seconds=documento['watchedSeconds']),
+        'endedAt': documento['startedAt'] + timedelta(seconds=documento['watchedSeconds']),
+        'state': 'ENDED',
+        'completed': False,
+    })
 
 setup_test_environment()
 
