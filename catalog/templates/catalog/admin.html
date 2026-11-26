@@ -1,29 +1,19 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="utf-8">
-  <title>Administrar catálogo - CineConecta</title>
-  <style>
-    body { font-family: sans-serif; margin: 2rem; }
-    table { border-collapse: collapse; width: 100%; margin-top: 1rem; }
-    th, td { border-bottom: 1px solid #ddd; padding: .4rem; text-align: left; font-size: .9rem; vertical-align: top; }
-    textarea { width: 100%; font-family: monospace; }
-    .msg-success { color: green; font-weight: bold; }
-    .msg-error { color: #b00; font-weight: bold; }
-    code { font-size: .8rem; }
-    form.en-linea { display: inline; }
-  </style>
-</head>
-<body>
-  <p><a href="{% url 'home' %}">← Volver al inicio</a></p>
-  <h1>Administrar catálogo (RF-CAT01 a RF-CAT09)</h1>
-  {% for message in messages %}<p class="msg-{{ message.tags }}">{{ message }}</p>{% endfor %}
+{% extends "base.html" %}
+{% block titulo %}Administrar catálogo{% endblock %}
+{% block contenido %}
+  <header class="encabezado">
+    <span class="antetitulo">Cabina de proyección</span>
+    <h1>Catálogo</h1>
+    <p>Lo nuevo entra en borrador. El servidor genera los identificadores; retirar nunca borra el documento.</p>
+  </header>
 
-  <details>
-    <summary><strong>Registrar contenido</strong> (queda en DRAFT; el servidor genera contentId y episodeId)</summary>
-    <form method="post" action="{% url 'catalogo_admin_crear' %}">
-      {% csrf_token %}
-      <textarea name="documento" rows="15">{
+  <section class="panel">
+    <details>
+      <summary>Registrar contenido</summary>
+      <form method="post" action="{% url 'catalogo_admin_crear' %}">
+        {% csrf_token %}
+        <label class="campo"><span>Documento JSON (queda en DRAFT)</span>
+          <textarea name="documento" rows="16">{
   "type": "MOVIE",
   "title": "Nueva película",
   "synopsis": "Sinopsis.",
@@ -38,48 +28,63 @@
   "directors": ["Nombre Apellido"],
   "cast": [{"actorName": "Actor", "characterName": "Personaje"}]
 }</textarea>
-      <button type="submit">Registrar</button>
-    </form>
-  </details>
+        </label>
+        <button type="submit" class="boton--luz">Registrar</button>
+      </form>
+    </details>
+  </section>
 
-  <form method="get">
-    <label>Estado
+  <form method="get" class="filtros">
+    <label class="campo"><span>Estado</span>
       <select name="status" onchange="this.form.submit()">
         <option value="">Todos</option>
-        <option value="DRAFT" {% if request.GET.status == "DRAFT" %}selected{% endif %}>DRAFT</option>
-        <option value="PUBLISHED" {% if request.GET.status == "PUBLISHED" %}selected{% endif %}>PUBLISHED</option>
-        <option value="RETIRED" {% if request.GET.status == "RETIRED" %}selected{% endif %}>RETIRED</option>
+        <option value="DRAFT" {% if request.GET.status == "DRAFT" %}selected{% endif %}>Borrador (DRAFT)</option>
+        <option value="PUBLISHED" {% if request.GET.status == "PUBLISHED" %}selected{% endif %}>Publicado (PUBLISHED)</option>
+        <option value="RETIRED" {% if request.GET.status == "RETIRED" %}selected{% endif %}>Retirado (RETIRED)</option>
       </select>
     </label>
-    <small>Se muestran los primeros 200 por título.</small>
+    <noscript><button type="submit">Filtrar</button></noscript>
+    <p class="ayuda campo--ancho">Se muestran los primeros 200 por título.</p>
   </form>
 
-  <table>
-    <tr><th>Título</th><th>Tipo</th><th>Año</th><th>Clasif.</th><th>Estado</th><th>contentId</th><th>Acciones</th></tr>
-    {% for c in contenidos %}
-      <tr>
-        <td>{{ c.title }}</td><td>{{ c.type }}</td><td>{{ c.releaseYear }}</td><td>{{ c.ageRating }}+</td>
-        <td>{{ c.status }}</td><td><code>{{ c.contentId }}</code></td>
-        <td>
-          {% if c.status == "DRAFT" %}
-            <form class="en-linea" method="post" action="{% url 'catalogo_admin_publicar' c.contentId %}">{% csrf_token %}<button>Publicar</button></form>
-          {% endif %}
-          {% if c.status != "RETIRED" %}
-            <form class="en-linea" method="post" action="{% url 'catalogo_admin_retirar' c.contentId %}">{% csrf_token %}<button>Retirar</button></form>
-            <details>
-              <summary>Editar o agregar atributo</summary>
-              <form method="post" action="{% url 'catalogo_admin_actualizar' c.contentId %}">
-                {% csrf_token %}
-                <textarea name="documento" rows="3" placeholder='{"synopsis": "Nueva sinopsis", "premios": ["India Catalina"]}'></textarea>
-                <button>Guardar cambios</button>
-              </form>
-            </details>
-          {% endif %}
-        </td>
-      </tr>
-    {% empty %}
-      <tr><td colspan="7">No hay contenidos.</td></tr>
-    {% endfor %}
-  </table>
-</body>
-</html>
+  <div class="tabla-marco separado">
+    <table>
+      <thead><tr><th>Título</th><th>Tipo</th><th class="num">Año</th><th class="num">Clasif.</th><th>Estado</th><th>contentId</th><th>Acciones</th></tr></thead>
+      <tbody>
+        {% for c in contenidos %}
+          <tr>
+            <td><strong>{{ c.title }}</strong></td>
+            <td>{{ c.type }}</td>
+            <td class="num">{{ c.releaseYear }}</td>
+            <td class="num">{{ c.ageRating }}+</td>
+            <td><span class="estado estado--{{ c.status }}">{{ c.status }}</span></td>
+            <td><code>{{ c.contentId }}</code></td>
+            <td>
+              <div class="acciones">
+                {% if c.status == "DRAFT" %}
+                  <form class="en-linea" method="post" action="{% url 'catalogo_admin_publicar' c.contentId %}">{% csrf_token %}<button class="boton--luz boton--chico">Publicar</button></form>
+                {% endif %}
+                {% if c.status != "RETIRED" %}
+                  <form class="en-linea" method="post" action="{% url 'catalogo_admin_retirar' c.contentId %}">{% csrf_token %}<button class="boton--chico">Retirar</button></form>
+                {% endif %}
+              </div>
+              {% if c.status != "RETIRED" %}
+                <details>
+                  <summary>Editar o agregar atributo</summary>
+                  <form method="post" action="{% url 'catalogo_admin_actualizar' c.contentId %}">
+                    {% csrf_token %}
+                    <label class="visualmente-oculto" for="cambios-{{ c.contentId }}">Cambios en JSON</label>
+                    <textarea id="cambios-{{ c.contentId }}" name="documento" rows="3" placeholder='{"synopsis": "Nueva sinopsis", "premios": ["India Catalina"]}'></textarea>
+                    <button class="boton--chico">Guardar cambios</button>
+                  </form>
+                </details>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7">No hay contenidos.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

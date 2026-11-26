@@ -1,72 +1,78 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="utf-8">
-  <title>{{ c.title|default:"Contenido" }} - CineConecta</title>
-  <style>
-    body { font-family: sans-serif; margin: 2rem; max-width: 900px; }
-    .cabecera { display: flex; gap: 1.5rem; }
-    .cabecera img { width: 200px; aspect-ratio: 2/3; object-fit: cover; background: #eee; }
-    .temporada { border-top: 1px solid #ddd; margin-top: 1rem; padding-top: .5rem; }
-    .episodio { display: flex; justify-content: space-between; align-items: center; padding: .3rem 0; }
-    .error { color: #b00; font-weight: bold; }
-    form { display: inline; }
-  </style>
-</head>
-<body>
-  <p><a href="{% url 'catalogo_buscar' %}?perfil_id={{ perfil_id }}">← Volver a la búsqueda</a></p>
+{% extends "base.html" %}
+{% block titulo %}{{ c.title|default:"Contenido" }}{% endblock %}
+{% block contenido %}
+  <a class="volver" href="{% url 'catalogo_buscar' %}?perfil_id={{ perfil_id }}">← Volver a la cartelera</a>
   {% if error %}
-    <p class="error">{{ error }}</p>
+    <div class="avisos" role="alert"><p class="aviso aviso--error">{{ error }}</p></div>
   {% else %}
-    <div class="cabecera">
-      <img src="{{ c.coverUrl }}" alt="">
+    <article class="ficha">
+      <div class="afiche afiche--{{ c.type }}">
+        <div class="afiche__lamina" aria-hidden="true">
+          <span class="afiche__tipo">{% if c.type == 'MOVIE' %}Película{% elif c.type == 'SERIES' %}Serie{% else %}Documental{% endif %}</span>
+          <span class="afiche__titulo">{{ c.title }}</span>
+          <span class="afiche__pie"><span>{{ c.releaseYear }}</span><span class="sello">{% if c.ageRating %}{{ c.ageRating }}+{% else %}TP{% endif %}</span></span>
+        </div>
+      </div>
       <div>
+        <span class="antetitulo">{% if c.type == 'MOVIE' %}Película{% elif c.type == 'SERIES' %}Serie{% else %}Documental{% endif %}</span>
         <h1>{{ c.title }}</h1>
-        <p><strong>{{ c.type }}</strong> · {{ c.releaseYear }} · {{ c.ageRating }}+{% if c.durationMinutes %} · {{ c.durationMinutes }} min{% endif %}</p>
+        <p class="etiquetas"><span>{{ c.releaseYear }}</span><span>{% if c.ageRating %}{{ c.ageRating }}+{% else %}Todo público{% endif %}</span>{% if c.durationMinutes %}<span>{{ c.durationMinutes }} min</span>{% endif %}<span>{{ c.genres|join:", " }}</span></p>
         <p>{{ c.synopsis }}</p>
-        <p>Géneros: {{ c.genres|join:", " }} · Audio: {{ c.audioLanguages|join:", " }}{% if c.subtitleLanguages %} · Subtítulos: {{ c.subtitleLanguages|join:", " }}{% endif %}</p>
-        {% if c.directors %}<p>Dirección: {{ c.directors|join:", " }}</p>{% endif %}
-        {% if c.cast %}<p>Reparto: {% for a in c.cast %}{{ a.actorName }}{% if a.characterName %} ({{ a.characterName }}){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
-        {% if c.topics %}<p>Temas: {{ c.topics|join:", " }}</p>{% endif %}
-        {% if c.interviewees %}<p>Entrevistados: {{ c.interviewees|join:", " }}</p>{% endif %}
-        {% if c.participatingSources %}<p>Fuentes: {% for f in c.participatingSources %}{{ f.name }} ({{ f.kind }}){% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
-        <form method="post" action="{% url 'agregar_mi_lista' %}">
-          {% csrf_token %}
-          <input type="hidden" name="perfil_id" value="{{ perfil_id }}">
-          <input type="hidden" name="content_id" value="{{ c.contentId }}">
-          <button type="submit">Agregar a Mi lista</button>
-        </form>
-        {% if c.type != "SERIES" %}
-          <form method="post" action="{% url 'iniciar_reproduccion' %}">
+
+        <div class="fila">
+          {% if c.type != "SERIES" %}
+            <form method="post" action="{% url 'iniciar_reproduccion' %}" class="en-linea">
+              {% csrf_token %}
+              <input type="hidden" name="perfil_id" value="{{ perfil_id }}">
+              <input type="hidden" name="content_id" value="{{ c.contentId }}">
+              <button type="submit" class="boton--telon">▶ Reproducir</button>
+            </form>
+          {% endif %}
+          <form method="post" action="{% url 'agregar_mi_lista' %}" class="en-linea">
             {% csrf_token %}
             <input type="hidden" name="perfil_id" value="{{ perfil_id }}">
             <input type="hidden" name="content_id" value="{{ c.contentId }}">
-            <button type="submit">Reproducir</button>
+            <button type="submit">+ Mi lista</button>
           </form>
-        {% endif %}
+        </div>
+
+        <dl class="creditos">
+          <dt>Audio</dt><dd>{{ c.audioLanguages|join:", " }}</dd>
+          {% if c.subtitleLanguages %}<dt>Subtítulos</dt><dd>{{ c.subtitleLanguages|join:", " }}</dd>{% endif %}
+          {% if c.directors %}<dt>Dirección</dt><dd>{{ c.directors|join:", " }}</dd>{% endif %}
+          {% if c.cast %}<dt>Reparto</dt><dd>{% for a in c.cast %}{{ a.actorName }}{% if a.characterName %} ({{ a.characterName }}){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
+          {% if c.topics %}<dt>Temas</dt><dd>{{ c.topics|join:", " }}</dd>{% endif %}
+          {% if c.interviewees %}<dt>Entrevistados</dt><dd>{{ c.interviewees|join:", " }}</dd>{% endif %}
+          {% if c.participatingSources %}<dt>Fuentes</dt><dd>{% for f in c.participatingSources %}{{ f.name }} ({{ f.kind }}){% if not forloop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
+        </dl>
       </div>
-    </div>
+    </article>
 
     {% if c.type == "SERIES" %}
-      <h2>Temporadas (RF-BUS05)</h2>
-      {% for t in c.seasons %}
-        <div class="temporada">
-          <h3>Temporada {{ t.seasonNumber }}{% if t.description %}: {{ t.description }}{% endif %}</h3>
-          {% for e in t.episodes %}
-            <div class="episodio">
-              <span>{{ e.episodeNumber }}. <strong>{{ e.title }}</strong> · {{ e.durationMinutes }} min<br><small>{{ e.synopsis }}</small></span>
-              <form method="post" action="{% url 'iniciar_reproduccion' %}">
-                {% csrf_token %}
-                <input type="hidden" name="perfil_id" value="{{ perfil_id }}">
-                <input type="hidden" name="content_id" value="{{ c.contentId }}">
-                <input type="hidden" name="episode_id" value="{{ e.episodeId }}">
-                <button type="submit">Reproducir</button>
-              </form>
-            </div>
-          {% empty %}<p>Sin episodios.</p>{% endfor %}
-        </div>
-      {% endfor %}
+      <section>
+        {% for t in c.seasons %}
+          <div class="temporada">
+            <h2>Temporada {{ t.seasonNumber }}</h2>
+            {% if t.description %}<p class="ayuda">{{ t.description }}</p>{% endif %}
+            {% for e in t.episodes %}
+              <div class="episodio">
+                <span class="episodio__numero">{{ e.episodeNumber }}</span>
+                <div>
+                  <strong>{{ e.title }}</strong> <span class="ayuda">· {{ e.durationMinutes }} min</span>
+                  <p>{{ e.synopsis }}</p>
+                </div>
+                <form method="post" action="{% url 'iniciar_reproduccion' %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="perfil_id" value="{{ perfil_id }}">
+                  <input type="hidden" name="content_id" value="{{ c.contentId }}">
+                  <input type="hidden" name="episode_id" value="{{ e.episodeId }}">
+                  <button type="submit" class="boton--chico" aria-label="Reproducir episodio {{ e.episodeNumber }}: {{ e.title }}">▶ Ver</button>
+                </form>
+              </div>
+            {% empty %}<p>Sin episodios.</p>{% endfor %}
+          </div>
+        {% endfor %}
+      </section>
     {% endif %}
   {% endif %}
-</body>
-</html>
+{% endblock %}

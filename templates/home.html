@@ -1,35 +1,79 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="utf-8">
-  <title>CineConecta</title>
-</head>
-<body>
-  <h1>CineConecta</h1>
-
+{% extends "base.html" %}
+{% block titulo %}Inicio{% endblock %}
+{% block contenido %}
   {% if request.session.account_id %}
-    <p>Hola, {{ request.session.account_name }}</p>
-    {% if request.session.profile_name %}<p>Perfil: {{ request.session.profile_name }}</p>{% endif %}
-    <p><a href="{% url 'perfiles' %}">Perfiles</a></p>
-    <p><a href="{% url 'planes' %}">Planes y suscripción</a></p>
-    <p><a href="{% url 'mi_lista' %}">Mi lista</a></p>
-    <p><a href="{% url 'catalogo_buscar' %}">Buscar en el catálogo</a></p>
-    <form method="post" action="{% url 'logout' %}">
-      {% csrf_token %}
-      <button type="submit">Cerrar sesión</button>
-    </form>
+    <section class="portada">
+      <div>
+        <span class="antetitulo">Hola, {{ request.session.account_name }}</span>
+        <h1>La función <em>ya empezó</em></h1>
+        <p class="portada__lema">
+          {% if request.session.profile_name %}
+            Está viendo como <strong>{{ request.session.profile_name }}</strong>. Busque en la cartelera o retome lo que dejó a medias.
+          {% else %}
+            Antes de entrar a la sala, elija quién está viendo: la cartelera se ajusta a la clasificación de cada perfil.
+          {% endif %}
+        </p>
+        <p class="fila">
+          {% if request.session.profile_name %}
+            <a class="boton boton--luz" href="{% url 'catalogo_buscar' %}">Ver la cartelera</a>
+            <a class="boton" href="{% url 'perfiles' %}">Cambiar de perfil</a>
+          {% else %}
+            <a class="boton boton--luz" href="{% url 'perfiles' %}">Elegir perfil</a>
+            <a class="boton" href="{% url 'planes' %}">Ver planes</a>
+          {% endif %}
+        </p>
+      </div>
+      <nav class="tablero" aria-label="Accesos de la cuenta">
+        <p class="tablero__titulo">Programación</p>
+        <ul>
+          <li><a href="{% url 'catalogo_buscar' %}">Cartelera <small>Buscar y filtrar</small></a></li>
+          <li><a href="{% url 'continuar_viendo' %}">Continuar viendo <small>Donde quedó</small></a></li>
+          <li><a href="{% url 'mi_lista' %}">Mi lista <small>Guardados del perfil</small></a></li>
+          <li><a href="{% url 'perfiles' %}">Perfiles <small>Quién está viendo</small></a></li>
+          <li><a href="{% url 'planes' %}">Taquilla <small>Planes y suscripción</small></a></li>
+        </ul>
+      </nav>
+    </section>
+
   {% elif request.session.admin_id %}
-    <p>Administrador: {{ request.session.admin_email }}</p>
-    <p><a href="{% url 'informe_ingresos' %}">Informe de ingresos</a></p>
-    <p><a href="{% url 'informe_consumo' %}">Informe de consumo</a></p>
-    <form method="post" action="{% url 'logout' %}">
-      {% csrf_token %}
-      <button type="submit">Cerrar sesión</button>
-    </form>
+    <section class="portada">
+      <div>
+        <span class="antetitulo">Cabina de proyección</span>
+        <h1>Administración <em>de la sala</em></h1>
+        <p class="portada__lema">Programe el catálogo y revise la taquilla. Cada operación se verifica en el servidor.</p>
+        <p class="fila"><a class="boton boton--luz" href="{% url 'catalogo_admin' %}">Administrar catálogo</a></p>
+      </div>
+      <nav class="tablero" aria-label="Accesos de administración">
+        <p class="tablero__titulo">Cabina</p>
+        <ul>
+          <li><a href="{% url 'catalogo_admin' %}">Catálogo <small>Registrar, publicar, retirar</small></a></li>
+          <li><a href="{% url 'informe_ingresos' %}">Ingresos <small>Recaudo por plan</small></a></li>
+          <li><a href="{% url 'informe_consumo' %}">Consumo <small>Minutos por plan y tipo</small></a></li>
+        </ul>
+      </nav>
+    </section>
+
   {% else %}
-    <p><a href="{% url 'login' %}">Iniciar sesión</a></p>
-    <p><a href="{% url 'registro' %}">Crear cuenta</a></p>
-    <p><a href="{% url 'admin_login' %}">Acceso de administradores</a></p>
+    <section class="portada">
+      <div>
+        <span class="antetitulo">Esta noche en CineConecta</span>
+        <h1>Cine, series <em>y documental</em></h1>
+        <p class="portada__lema">Películas, series y documentales colombianos en una sola cartelera. Compre su plan en la taquilla y siga viendo donde lo dejó, desde cualquier perfil de la cuenta.</p>
+        <p class="fila">
+          <a class="boton boton--luz" href="{% url 'registro' %}">Crear cuenta</a>
+          <a class="boton" href="{% url 'login' %}">Ya tengo cuenta</a>
+        </p>
+      </div>
+      <nav class="tablero" aria-label="Cartelera de hoy">
+        <p class="tablero__titulo">Función de hoy</p>
+        <ul>
+          <li><a href="{% url 'login' %}">El páramo infinito <small>Película · 7+</small></a></li>
+          <li><a href="{% url 'login' %}">La ruta del café <small>Serie · 12+</small></a></li>
+          <li><a href="{% url 'login' %}">Selva adentro <small>Serie · 16+</small></a></li>
+          <li><a href="{% url 'login' %}">Páramos que respiran <small>Documental · TP</small></a></li>
+          <li><a href="{% url 'admin_login' %}">Cabina <small>Acceso de administradores</small></a></li>
+        </ul>
+      </nav>
+    </section>
   {% endif %}
-</body>
-</html>
+{% endblock %}

@@ -1,94 +1,71 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="utf-8">
-  <title>Mi lista - CineConecta</title>
-  <style>
-    body { font-family: sans-serif; margin: 2rem; }
-    .card { border: 1px solid #ccc; padding: 1rem; margin-bottom: 1rem; border-radius: 6px; max-width: 600px; }
-    .badge-nodisponible { color: #b00; background-color: #fee; padding: 3px 8px; border-radius: 4px; font-weight: bold; }
-    .badge-disponible { color: #070; background-color: #efe; padding: 3px 8px; border-radius: 4px; font-weight: bold; }
-    .mensajes { margin-bottom: 1rem; }
-    .msg-success { color: green; font-weight: bold; }
-    .msg-error { color: red; font-weight: bold; }
-    .selector-perfil { margin-bottom: 1.5rem; background: #f8f9fa; padding: 0.8rem; border-radius: 6px; }
-  </style>
-</head>
-<body>
-  <p><a href="{% url 'home' %}">← Volver al inicio</a></p>
-  <h1>Mi lista (RF-VIS01, RF-VIS02)</h1>
-
-  <div class="mensajes">
-    {% for message in messages %}
-      <p class="msg-{{ message.tags }}">{{ message }}</p>
-    {% endfor %}
-  </div>
+{% extends "base.html" %}
+{% block titulo %}Mi lista{% endblock %}
+{% block contenido %}
+  <header class="encabezado">
+    <span class="antetitulo">Guardado para después</span>
+    <h1>Mi lista</h1>
+    {% if perfil_actual %}<p>Contenidos guardados para <strong>{{ perfil_actual.name }}</strong>. Lo retirado del catálogo sigue aquí, marcado como no disponible.</p>{% endif %}
+  </header>
 
   {% if perfiles %}
-    <div class="selector-perfil">
-      <form method="get" action="{% url 'mi_lista' %}">
-        <label for="perfil_id"><strong>Seleccionar perfil:</strong></label>
+    <form method="get" action="{% url 'mi_lista' %}" class="filtros">
+      <label class="campo campo--ancho" for="perfil_id"><span>Perfil</span>
         <select name="perfil_id" id="perfil_id" onchange="this.form.submit()">
           {% for p in perfiles %}
-            <option value="{{ p.id }}" {% if p.id == perfil_actual.id %}selected{% endif %}>
-              {{ p.name }} (clasificación: {{ p.max_age_rating }}+)
-            </option>
+            <option value="{{ p.id }}" {% if p.id == perfil_actual.id %}selected{% endif %}>{{ p.name }} (clasificación: {{ p.max_age_rating }}+)</option>
           {% endfor %}
         </select>
-        <noscript><button type="submit">Cambiar</button></noscript>
-      </form>
-    </div>
+      </label>
+      <noscript><button type="submit">Cambiar</button></noscript>
+    </form>
   {% endif %}
-
-  <h2>Contenidos guardados para {{ perfil_actual.name }}</h2>
 
   {% if items %}
-    {% for item in items %}
-      <div class="card">
-        <h3>{{ item.title }}</h3>
-        <p><strong>Tipo:</strong> {{ item.type }}</p>
-        <p><strong>Estado:</strong>
-          {% if item.disponible %}
-            <span class="badge-disponible">Disponible</span>
-          {% else %}
-            <span class="badge-nodisponible">No disponible</span>
-          {% endif %}
-        </p>
-        <form method="post" action="{% url 'retirar_mi_lista' %}" style="display: inline;">
-          {% csrf_token %}
-          <input type="hidden" name="perfil_id" value="{{ perfil_actual.id }}">
-          <input type="hidden" name="content_id" value="{{ item.content_id }}">
-          <button type="submit">Retirar de Mi lista</button>
-        </form>
-        {% if item.disponible %}
-          <form method="post" action="{% url 'iniciar_reproduccion' %}" style="display: inline; margin-left: 8px;">
-            {% csrf_token %}
-            <input type="hidden" name="perfil_id" value="{{ perfil_actual.id }}">
-            <input type="hidden" name="content_id" value="{{ item.content_id }}">
-            <button type="submit" style="background-color: #28a745; color: white; padding: 6px 12px; border-radius: 4px; border: none; cursor: pointer;">▶ Reproducir</button>
-          </form>
-        {% endif %}
-      </div>
-    {% endfor %}
+    <div class="butacas separado">
+      {% for item in items %}
+        <article class="boleta boleta--{{ item.type }}">
+          <span class="boleta__serie">{% if item.type == 'MOVIE' %}PELÍCULA{% elif item.type == 'SERIES' %}SERIE{% else %}DOCUMENTAL{% endif %}</span>
+          <h2>{{ item.title }}</h2>
+          <p class="boleta__dato">
+            {% if item.disponible %}Disponible{% else %}<strong>No disponible</strong> · retirado del catálogo{% endif %}
+          </p>
+          <div class="boleta__talon">
+            {% if item.disponible %}
+              <form method="post" action="{% url 'iniciar_reproduccion' %}" class="en-linea">
+                {% csrf_token %}
+                <input type="hidden" name="perfil_id" value="{{ perfil_actual.id }}">
+                <input type="hidden" name="content_id" value="{{ item.content_id }}">
+                <button type="submit" class="boton--telon boton--chico">▶ Reproducir</button>
+              </form>
+            {% endif %}
+            <form method="post" action="{% url 'retirar_mi_lista' %}" class="en-linea">
+              {% csrf_token %}
+              <input type="hidden" name="perfil_id" value="{{ perfil_actual.id }}">
+              <input type="hidden" name="content_id" value="{{ item.content_id }}">
+              <button type="submit" class="boton--enlace">Quitar de Mi lista</button>
+            </form>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
   {% else %}
-    <p>No tienes contenidos en tu lista para este perfil.</p>
+    <p class="separado">No tiene contenidos en la lista de este perfil. Agréguelos desde la <a href="{% url 'catalogo_buscar' %}">cartelera</a> o aquí abajo.</p>
   {% endif %}
 
-  <hr style="margin-top: 2rem;">
-
-  <h3>Agregar un contenido a Mi lista</h3>
-  <form method="post" action="{% url 'agregar_mi_lista' %}">
-    {% csrf_token %}
-    <input type="hidden" name="perfil_id" value="{{ perfil_actual.id }}">
-    <label for="content_id">Seleccionar del catálogo:</label>
-    <select name="content_id" id="content_id" required>
-      <option value="">-- Seleccione un contenido --</option>
-      {% for c in contenidos_catalogo %}
-        <option value="{{ c.id }}">{{ c.title }} ({{ c.type }}{% if c.status == 'RETIRED' %} - RETIRADO{% endif %})</option>
-      {% endfor %}
-    </select>
-    <button type="submit">Agregar</button>
-  </form>
-
-</body>
-</html>
+  <section class="panel separado">
+    <h2>Agregar a Mi lista</h2>
+    <form method="post" action="{% url 'agregar_mi_lista' %}" class="filtros filtros--suelto">
+      {% csrf_token %}
+      <input type="hidden" name="perfil_id" value="{{ perfil_actual.id }}">
+      <label class="campo campo--ancho" for="content_id"><span>Contenido del catálogo</span>
+        <select name="content_id" id="content_id" required>
+          <option value="">Seleccione un contenido…</option>
+          {% for c in contenidos_catalogo %}
+            <option value="{{ c.id }}">{{ c.title }} ({{ c.type }}{% if c.status == 'RETIRED' %} - RETIRADO{% endif %})</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button type="submit" class="boton--luz">Agregar</button>
+    </form>
+  </section>
+{% endblock %}

@@ -79,6 +79,7 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = 'static/'
+STATICFILES_DIRS = [BASE_DIR / 'static']  # CSS y fuentes de la interfaz (docs/DESIGN.md)
 
 # Cierre de sesiones de reproducción por inactividad (RNF08).
 VIEWING_INACTIVITY_MINUTES = int(os.environ.get('VIEWING_INACTIVITY_MINUTES', '30'))

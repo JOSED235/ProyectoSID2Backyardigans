@@ -1,47 +1,53 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Reporte de consumo</title>
-</head>
-<body>
-    <h1>Reporte de consumo por plan y tipo de contenido</h1>
-    <form method="get">
-        <label>Desde <input type="date" name="desde" value="{{ desde }}" required></label>
-        <label>Hasta <input type="date" name="hasta" value="{{ hasta }}" required></label>
-        <button type="submit">Consultar</button>
-    </form>
-    {% if error %}<p role="alert">{{ error }}</p>{% endif %}
-    {% if consultado %}
-        <p>Total de sesiones: {{ total_sesiones }}. Tiempo consumido: {{ total_minutos }} minutos.</p>
-        <table border="1" cellpadding="6">
-            <thead>
-                <tr>
-                    <th>Plan</th>
-                    <th>Tipo de contenido</th>
-                    <th>Sesiones</th>
-                    <th>Perfiles distintos</th>
-                    <th>Segundos consumidos</th>
-                    <th>Minutos consumidos</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for fila in filas %}
-                    <tr>
-                        <td>{{ fila.plan }}</td>
-                        <td>{{ fila.tipo }}</td>
-                        <td>{{ fila.sesiones }}</td>
-                        <td>{{ fila.perfiles_distintos }}</td>
-                        <td>{{ fila.segundos }}</td>
-                        <td>{{ fila.minutos }}</td>
-                    </tr>
-                {% empty %}
-                    <tr><td colspan="6">No hay sesiones en este período.</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
-        <p><a href="?desde={{ desde }}&amp;hasta={{ hasta }}&amp;formato=csv">Exportar CSV</a></p>
-    {% endif %}
-</body>
-</html>
+{% extends "base.html" %}
+{% block titulo %}Consumo por plan{% endblock %}
+{% block contenido %}
+  <header class="encabezado">
+    <span class="antetitulo">Libro de sala</span>
+    <h1>Consumo por plan y tipo de contenido</h1>
+    <p>Minutos visualizados y perfiles distintos, con el plan vigente al iniciar cada sesión. Los episodios cuentan dentro de las series.</p>
+  </header>
+
+  <form method="get" class="filtros">
+    <label class="campo"><span>Desde</span><input type="date" name="desde" value="{{ desde }}" required></label>
+    <label class="campo"><span>Hasta</span><input type="date" name="hasta" value="{{ hasta }}" required></label>
+    <button type="submit" class="boton--luz">Consultar</button>
+  </form>
+
+  {% if error %}<div class="avisos separado" role="alert"><p class="aviso aviso--error">{{ error }}</p></div>{% endif %}
+
+  {% if consultado %}
+    <div class="resumen-cifras">
+      <div><strong>{{ total_sesiones }}</strong><span>sesiones</span></div>
+      <div><strong>{{ total_minutos }}</strong><span>minutos consumidos</span></div>
+    </div>
+    <div class="tabla-marco">
+      <table>
+        <thead>
+          <tr>
+            <th>Plan</th>
+            <th>Tipo de contenido</th>
+            <th class="num">Sesiones</th>
+            <th class="num">Perfiles distintos</th>
+            <th class="num">Segundos consumidos</th>
+            <th class="num">Minutos consumidos</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for fila in filas %}
+            <tr>
+              <td>{{ fila.plan }}</td>
+              <td>{{ fila.tipo }}</td>
+              <td class="num">{{ fila.sesiones }}</td>
+              <td class="num">{{ fila.perfiles_distintos }}</td>
+              <td class="num">{{ fila.segundos }}</td>
+              <td class="num">{{ fila.minutos }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="6">No hay sesiones en este período.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <a class="boton" href="?desde={{ desde }}&amp;hasta={{ hasta }}&amp;formato=csv">Exportar CSV</a>
+  {% endif %}
+{% endblock %}

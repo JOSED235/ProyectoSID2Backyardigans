@@ -1,45 +1,39 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="utf-8">
-  <title>Planes - CineConecta</title>
-</head>
-<body>
-  <h1>Planes</h1>
-
-  {% for m in messages %}
-    <p style="color: {% if m.level_tag == 'error' %}red{% else %}green{% endif %};">{{ m }}</p>
-  {% endfor %}
-
-  {% if vigente %}
-    <p>Suscripción vigente: <strong>{{ vigente.plan }}</strong> hasta {{ vigente.fin|date:"d/m/Y H:i" }} (UTC).</p>
-  {% else %}
-    <p>No tiene una suscripción vigente.</p>
-  {% endif %}
+{% extends "base.html" %}
+{% block titulo %}Planes{% endblock %}
+{% block contenido %}
+  <header class="encabezado">
+    <span class="antetitulo">Taquilla</span>
+    <h1>Planes</h1>
+    {% if vigente %}
+      <p>Suscripción vigente: <strong>{{ vigente.plan }}</strong> hasta {{ vigente.fin|date:"d/m/Y H:i" }} (UTC).</p>
+    {% else %}
+      <p>No tiene una suscripción vigente. Elija un plan: cada boleta vale por 30 días.</p>
+    {% endif %}
+  </header>
 
   <form method="post">
     {% csrf_token %}
-    <table border="1" cellpadding="6">
-      <tr><th></th><th>Plan</th><th>Precio (COP)</th><th>Máximo de perfiles</th></tr>
+    <fieldset class="planes">
+      <legend class="visualmente-oculto">Plan</legend>
       {% for p in planes %}
-        <tr>
-          <td><input type="radio" name="plan_id" value="{{ p.id }}" id="plan{{ p.id }}" required></td>
-          <td><label for="plan{{ p.id }}">{{ p.nombre }}</label></td>
-          <td>${{ p.precio|floatformat:"0g" }}</td>
-          <td>{{ p.max_perfiles }}</td>
-        </tr>
+        <label class="boleta plan" for="plan{{ p.id }}">
+          <input type="radio" name="plan_id" value="{{ p.id }}" id="plan{{ p.id }}" required>
+          <span class="boleta__serie">BOLETA Nº {{ p.id|stringformat:"03d" }}</span>
+          <span class="plan__nombre">{{ p.nombre }}</span>
+          <span class="plan__precio">${{ p.precio|floatformat:"0g" }} <small>COP / 30 días</small></span>
+          <span class="boleta__talon"><span class="boleta__dato">Hasta {{ p.max_perfiles }} perfil{{ p.max_perfiles|pluralize:"es" }} activo{{ p.max_perfiles|pluralize }} a la vez</span></span>
+        </label>
       {% endfor %}
-    </table>
+    </fieldset>
 
     <fieldset>
       <legend>Pago simulado</legend>
-      <label><input type="radio" name="resultado_pago" value="aprobado" checked> Aprobar</label>
-      <label><input type="radio" name="resultado_pago" value="rechazado"> Rechazar</label>
+      <div class="opciones">
+        <label><input type="radio" name="resultado_pago" value="aprobado" checked> Aprobar el pago</label>
+        <label><input type="radio" name="resultado_pago" value="rechazado"> Rechazar el pago</label>
+      </div>
     </fieldset>
 
-    <p><button type="submit">Contratar por 30 días</button></p>
+    <button type="submit" class="boton--luz">Contratar por 30 días</button>
   </form>
-
-  <p><a href="{% url 'home' %}">Volver</a></p>
-</body>
-</html>
+{% endblock %}

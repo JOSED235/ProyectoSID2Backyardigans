@@ -1,32 +1,36 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="utf-8">
-  <title>Ingresos por plan - CineConecta</title>
-</head>
-<body>
-  <h1>Ingresos por plan</h1>
+{% extends "base.html" %}
+{% block titulo %}Ingresos por plan{% endblock %}
+{% block contenido %}
+  <header class="encabezado">
+    <span class="antetitulo">Libro de taquilla</span>
+    <h1>Ingresos por plan</h1>
+    <p>Total recaudado y suscripciones adquiridas en el período. Días en hora de Colombia.</p>
+  </header>
 
-  <form method="get">
-    <label>Desde (incluido) <input type="date" name="desde" value="{{ desde }}" required></label>
-    <label>Hasta (excluido, opcional) <input type="date" name="hasta" value="{{ hasta }}"></label>
-    <button type="submit">Consultar</button>
+  <form method="get" class="filtros">
+    <label class="campo"><span>Desde (incluido)</span><input type="date" name="desde" value="{{ desde }}" required></label>
+    <label class="campo"><span>Hasta (excluido, opcional)</span><input type="date" name="hasta" value="{{ hasta }}"></label>
+    <button type="submit" class="boton--luz">Consultar</button>
   </form>
-  <p>Días en hora de Colombia.</p>
 
-  {% if error %}<p style="color: red;">{{ error }}</p>{% endif %}
+  {% if error %}<div class="avisos separado" role="alert"><p class="aviso aviso--error">{{ error }}</p></div>{% endif %}
 
   {% if filas %}
-    <table border="1" cellpadding="6">
-      <tr><th>Plan</th><th>Total recaudado (COP)</th><th>Suscripciones adquiridas</th></tr>
-      {% for f in filas %}
-        <tr><td>{{ f.plan }}</td><td>${{ f.total|floatformat:"2g" }}</td><td>{{ f.suscripciones }}</td></tr>
-      {% endfor %}
-      <tr><th>Total general</th><th>${{ total|floatformat:"2g" }}</th><th>{{ total_suscripciones }}</th></tr>
-    </table>
-    <p><a href="?desde={{ desde }}&amp;hasta={{ hasta }}&amp;formato=csv">Exportar a CSV</a></p>
+    <div class="resumen-cifras">
+      <div><strong>${{ total|floatformat:"0g" }}</strong><span>recaudado (COP)</span></div>
+      <div><strong>{{ total_suscripciones }}</strong><span>suscripciones adquiridas</span></div>
+    </div>
+    <div class="tabla-marco">
+      <table>
+        <thead><tr><th>Plan</th><th class="num">Total recaudado (COP)</th><th class="num">Suscripciones adquiridas</th></tr></thead>
+        <tbody>
+          {% for f in filas %}
+            <tr><td>{{ f.plan }}</td><td class="num">${{ f.total|floatformat:"2g" }}</td><td class="num">{{ f.suscripciones }}</td></tr>
+          {% endfor %}
+        </tbody>
+        <tfoot><tr><th>Total general</th><th class="num">${{ total|floatformat:"2g" }}</th><th class="num">{{ total_suscripciones }}</th></tr></tfoot>
+      </table>
+    </div>
+    <a class="boton" href="?desde={{ desde }}&amp;hasta={{ hasta }}&amp;formato=csv">Exportar a CSV</a>
   {% endif %}
-
-  <p><a href="{% url 'home' %}">Volver</a></p>
-</body>
-</html>
+{% endblock %}

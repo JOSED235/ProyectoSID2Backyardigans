@@ -1,33 +1,29 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="utf-8">
-  <title>Crear cuenta - CineConecta</title>
-</head>
-<body>
-  <h1>Crear cuenta</h1>
+{% extends "base.html" %}
+{% block titulo %}Crear cuenta{% endblock %}
+{% block ancho %}angosto{% endblock %}
+{% block contenido %}
+  <header class="encabezado">
+    <span class="antetitulo">Taquilla</span>
+    <h1>Crear cuenta</h1>
+    <p>Con la cuenta podrá comprar un plan y crear los perfiles de su casa.</p>
+  </header>
 
-  {% if error %}
-    <p style="color: red;">{{ error }}</p>
-  {% endif %}
+  {% if error %}<div class="avisos" role="alert"><p class="aviso aviso--error">{{ error }}</p></div>{% endif %}
 
-  <form method="post">
+  <form method="post" class="panel">
     {% csrf_token %}
-    <p>
-      <label>Nombre completo<br>
-        <input name="full_name" maxlength="150" value="{{ datos.full_name }}" required></label>
-    </p>
-    <p>
-      <label>Correo<br>
-        <input type="email" name="email" maxlength="254" value="{{ datos.email }}" required></label>
-    </p>
-    <p>
-      <label>Contraseña (mínimo 8 caracteres)<br>
-        <input type="password" name="password" minlength="8" required></label>
-    </p>
-    <button type="submit">Crear cuenta</button>
+    <label class="campo"><span>Nombre completo</span>
+      <input name="full_name" maxlength="150" value="{{ datos.full_name }}" autocomplete="name" required>
+    </label>
+    <label class="campo"><span>Correo</span>
+      <input type="email" name="email" maxlength="254" value="{{ datos.email }}" autocomplete="email" required>
+    </label>
+    <label class="campo"><span>Contraseña</span>
+      <input type="password" name="password" minlength="8" autocomplete="new-password" aria-describedby="ayuda-clave" required>
+      <small class="ayuda" id="ayuda-clave">Mínimo 8 caracteres.</small>
+    </label>
+    <button type="submit" class="boton--luz">Crear cuenta</button>
   </form>
 
-  <p>¿Ya tiene cuenta? <a href="{% url 'login' %}">Iniciar sesión</a></p>
-</body>
-</html>
+  <p class="ayuda">¿Ya tiene cuenta? <a href="{% url 'login' %}">Iniciar sesión</a>.</p>
+{% endblock %}

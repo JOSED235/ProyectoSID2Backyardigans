@@ -1,27 +1,28 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="utf-8">
-  <title>{{ titulo }} - CineConecta</title>
-</head>
-<body>
-  <h1>{{ titulo }}</h1>
+{% extends "base.html" %}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% block ancho %}angosto{% endblock %}
+{% block contenido %}
+  <header class="encabezado">
+    <span class="antetitulo">{% if request.resolver_match.url_name == 'admin_login' %}Cabina de proyección{% else %}Taquilla{% endif %}</span>
+    <h1>{{ titulo }}</h1>
+  </header>
 
-  {% if error %}
-    <p style="color: red;">{{ error }}</p>
-  {% endif %}
+  {% if error %}<div class="avisos" role="alert"><p class="aviso aviso--error">{{ error }}</p></div>{% endif %}
 
-  <form method="post">
+  <form method="post" class="panel">
     {% csrf_token %}
-    <p>
-      <label>Correo<br><input type="email" name="email" required></label>
-    </p>
-    <p>
-      <label>Contraseña<br><input type="password" name="password" required></label>
-    </p>
-    <button type="submit">Entrar</button>
+    <label class="campo"><span>Correo</span>
+      <input type="email" name="email" autocomplete="email" required autofocus>
+    </label>
+    <label class="campo"><span>Contraseña</span>
+      <input type="password" name="password" autocomplete="current-password" required>
+    </label>
+    <button type="submit" class="boton--luz">Entrar</button>
   </form>
 
-  <p><a href="{% url 'home' %}">Volver</a></p>
-</body>
-</html>
+  {% if request.resolver_match.url_name == 'admin_login' %}
+    <p class="ayuda">¿Es cliente? <a href="{% url 'login' %}">Entre por la taquilla</a>.</p>
+  {% else %}
+    <p class="ayuda">¿Aún no tiene cuenta? <a href="{% url 'registro' %}">Créela aquí</a>.</p>
+  {% endif %}
+{% endblock %}

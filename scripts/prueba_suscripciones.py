@@ -16,7 +16,7 @@ settings.ALLOWED_HOSTS.append('testserver')
 
 
 def mensajes(r):
-    return re.findall(r'<p style="color: \w+;">(.*?)</p>', r.content.decode())
+    return re.findall(r'<p class="aviso aviso--\w+">(.*?)</p>', r.content.decode())
 
 
 def contratar(c, plan_id, pago):
@@ -30,7 +30,7 @@ c = Client()
 assert c.get('/suscripcion/planes/').status_code == 302, 'sin sesión debe redirigir al login'
 assert c.post('/cuenta/login/', {'email': 'elena@prueba.com', 'password': 'clave12345'}).status_code == 302
 html = c.get('/suscripcion/planes/').content.decode()
-ids = {nombre: pid for pid, nombre in re.findall(r'value="(\d+)" id="plan\d+".*?<label for="plan\d+">(.*?)</label>', html, re.S)}
+ids = {nombre: pid for pid, nombre in re.findall(r'value="(\d+)" id="plan\d+".*?class="plan__nombre">(.*?)<', html, re.S)}
 assert set(ids) == {'Básico', 'Estándar', 'Premium'}, ids
 
 print('Contratación (elena: vencida, 4 perfiles activos)')

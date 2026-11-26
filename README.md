@@ -11,7 +11,8 @@ Aplicación web con Django, PostgreSQL y MongoDB.
 | `subscriptions/` | Planes, suscripciones, pagos e informe de ingresos | Jose David |
 | `catalog/` | Catálogo y búsqueda en MongoDB (ver "Catálogo en MongoDB") | Ivan |
 | `viewing/` | Mi lista, reproducción e informe de consumo | Samuel |
-| `templates/` | Plantillas HTML | |
+| `templates/` | Plantillas HTML; todas extienden `base.html` | |
+| `static/` | CSS (`css/app.css`) y fuentes autoalojadas de la interfaz (ver `docs/DESIGN.md`) | |
 | `docs/` | Enunciado, requerimientos y modelo de datos | |
 
 ## Opción A: todo en Docker (recomendada)
@@ -344,3 +345,11 @@ Cada uno agrega aquí lo que va terminando.
 - Administración del catálogo (RF-CAT01 a 09): registrar en DRAFT, actualizar, publicar, retirar sin borrar, atributos nuevos sin migrar e ids no reutilizables. Validación en la aplicación con errores `[{field, reason}]`.
 - Búsqueda (RF-BUS01 a 05): prefijo sin tildes, filtros combinables, paginación y detalle de serie. Exige un perfil activo de la cuenta y una suscripción vigente, y toma `maxAgeRating` de PostgreSQL.
 - Carga (`catalog/seed.py`) y medición (`catalog/benchmark.py`). 90 pruebas pasan con mongomock. **Falta correrlo contra MongoDB**: la URI está pendiente y por eso no hay cifras.
+
+**26/11/2026 - Jose David: interfaz**
+
+- Todas las pantallas extienden `templates/base.html`, con menú según el tipo de sesión (cliente, administrador o visitante) y el perfil activo en la cabecera. Los mensajes de Django se muestran una sola vez desde la base.
+- Estilo en `static/css/app.css` con tokens; fuentes autoalojadas en `static/fuentes/`. Referencia visual: taquilla y marquesina de un cine de barrio. Decisiones, paleta y contrastes en `docs/DESIGN.md`.
+- La cartelera muestra afiches tipográficos con el color del tipo de contenido (no usa `coverUrl`, que son direcciones de ejemplo). Probado en escritorio y a 390 px.
+- El inicio del administrador ahora enlaza la administración del catálogo. Al desactivar el perfil seleccionado también se borra `profile_name` de la sesión.
+- `prueba_suscripciones.py` lee los mensajes y los planes con el marcado nuevo. Todas las pruebas pasan con la base recién cargada.

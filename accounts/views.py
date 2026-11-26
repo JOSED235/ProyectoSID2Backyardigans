@@ -179,6 +179,7 @@ def perfil_desactivar_view(request, profile_id):
         raise Http404()
     if request.session.get('profile_id') == profile_id:
         del request.session['profile_id']
+        request.session.pop('profile_name', None)
     return redirect('perfiles')
 
 

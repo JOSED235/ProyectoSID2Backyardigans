@@ -1,48 +1,50 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="utf-8">
-  <title>Perfiles - CineConecta</title>
-</head>
-<body>
-  <h1>¿Quién está viendo?</h1>
+{% extends "base.html" %}
+{% block titulo %}Perfiles{% endblock %}
+{% block contenido %}
+  <header class="encabezado">
+    <span class="antetitulo">Sala de espera</span>
+    <h1>¿Quién está viendo?</h1>
+    <p>Cada perfil tiene su propia lista, su avance y una clasificación máxima.</p>
+  </header>
 
-  {% if error %}
-    <p style="color: red;">{{ error }}</p>
-  {% endif %}
+  {% if error %}<div class="avisos" role="alert"><p class="aviso aviso--error">{{ error }}</p></div>{% endif %}
 
-  {% for p in perfiles %}
-    <p>
-      <strong>{{ p.name }}</strong> (hasta {{ p.max_age }}+)
-      {% if request.session.profile_id == p.id %}- seleccionado{% endif %}
-    </p>
-    <form method="post" action="{% url 'perfil_seleccionar' p.id %}" style="display: inline;">
+  <div class="butacas">
+    {% for p in perfiles %}
+      <article class="boleta butaca{% if request.session.profile_id == p.id %} butaca--elegida{% endif %}">
+        <span class="boleta__serie">BUTACA Nº {{ p.id|stringformat:"04d" }}</span>
+        <p class="butaca__inicial" aria-hidden="true">{{ p.name|first|upper }}</p>
+        <h2>{{ p.name }}</h2>
+        <p class="boleta__dato">Hasta {{ p.max_age }}+{% if request.session.profile_id == p.id %} · seleccionado{% endif %}</p>
+        <div class="boleta__talon">
+          <form method="post" action="{% url 'perfil_seleccionar' p.id %}" class="en-linea">
+            {% csrf_token %}
+            <button type="submit" class="boton--chico">Ver como {{ p.name }}</button>
+          </form>
+          <a class="boton boton--chico" href="{% url 'perfil_editar' p.id %}">Editar</a>
+          <form method="post" action="{% url 'perfil_desactivar' p.id %}" class="en-linea">
+            {% csrf_token %}
+            <button type="submit" class="boton--enlace">Desactivar</button>
+          </form>
+        </div>
+      </article>
+    {% empty %}
+      <p>No tiene perfiles activos.</p>
+    {% endfor %}
+  </div>
+
+  <section class="panel">
+    <h2>Nuevo perfil</h2>
+    <form method="post" class="filtros filtros--suelto">
       {% csrf_token %}
-      <button type="submit">Seleccionar</button>
-    </form>
-    <a href="{% url 'perfil_editar' p.id %}">Editar</a>
-    <form method="post" action="{% url 'perfil_desactivar' p.id %}" style="display: inline;">
-      {% csrf_token %}
-      <button type="submit">Desactivar</button>
-    </form>
-  {% empty %}
-    <p>No tiene perfiles activos.</p>
-  {% endfor %}
-
-  <h2>Nuevo perfil</h2>
-  <form method="post">
-    {% csrf_token %}
-    <p><label>Nombre<br><input name="name" maxlength="60" required></label></p>
-    <p>
-      <label>Clasificación máxima<br>
+      <label class="campo campo--ancho"><span>Nombre</span><input name="name" maxlength="60" required></label>
+      <label class="campo"><span>Clasificación máxima</span>
         <select name="max_age">
           {% for c in clasificaciones %}<option value="{{ c }}">{{ c }}+</option>{% endfor %}
         </select>
       </label>
-    </p>
-    <button type="submit">Crear</button>
-  </form>
-
-  <p><a href="{% url 'home' %}">Volver</a></p>
-</body>
-</html>
+      <button type="submit" class="boton--luz">Crear</button>
+    </form>
+    <p class="ayuda ayuda--pie">El número de perfiles activos depende del plan vigente.</p>
+  </section>
+{% endblock %}

@@ -1,31 +1,25 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="utf-8">
-  <title>Editar perfil - CineConecta</title>
-</head>
-<body>
-  <h1>Editar perfil</h1>
+{% extends "base.html" %}
+{% block titulo %}Editar perfil{% endblock %}
+{% block ancho %}angosto{% endblock %}
+{% block contenido %}
+  <a class="volver" href="{% url 'perfiles' %}">← Volver a perfiles</a>
+  <header class="encabezado">
+    <span class="antetitulo">Perfil</span>
+    <h1>Editar {{ perfil.name }}</h1>
+  </header>
 
-  {% if error %}
-    <p style="color: red;">{{ error }}</p>
-  {% endif %}
+  {% if error %}<div class="avisos" role="alert"><p class="aviso aviso--error">{{ error }}</p></div>{% endif %}
 
-  <form method="post">
+  <form method="post" class="panel">
     {% csrf_token %}
-    <p><label>Nombre<br><input name="name" maxlength="60" value="{{ perfil.name }}" required></label></p>
-    <p>
-      <label>Clasificación máxima<br>
-        <select name="max_age">
-          {% for c in clasificaciones %}
-            <option value="{{ c }}" {% if c == perfil.max_age %}selected{% endif %}>{{ c }}+</option>
-          {% endfor %}
-        </select>
-      </label>
-    </p>
-    <button type="submit">Guardar</button>
+    <label class="campo"><span>Nombre</span><input name="name" maxlength="60" value="{{ perfil.name }}" required></label>
+    <label class="campo"><span>Clasificación máxima</span>
+      <select name="max_age">
+        {% for c in clasificaciones %}
+          <option value="{{ c }}" {% if c == perfil.max_age %}selected{% endif %}>{{ c }}+</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="boton--luz">Guardar</button>
   </form>
-
-  <p><a href="{% url 'perfiles' %}">Volver</a></p>
-</body>
-</html>
+{% endblock %}

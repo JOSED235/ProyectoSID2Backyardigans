@@ -1,0 +1,70 @@
+{% load static %}<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}CineConecta{% endblock %} · CineConecta</title>
+  <link rel="preload" href="{% static 'fuentes/big-shoulders-display.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <meta name="theme-color" content="#1c080a">
+</head>
+<body>
+  <a class="saltar" href="#contenido">Saltar al contenido</a>
+  {% with actual=request.resolver_match.url_name %}
+  <header class="marquesina">
+    <div class="bombillos" aria-hidden="true"></div>
+    <div class="marquesina__fila">
+      <a class="marca" href="{% url 'home' %}">Cine<span>Conecta</span></a>
+      <nav aria-label="Principal">
+        <ul class="menu">
+          {% if request.session.account_id %}
+            <li><a href="{% url 'catalogo_buscar' %}" {% if actual == 'catalogo_buscar' or actual == 'catalogo_contenido' %}aria-current="page"{% endif %}>Cartelera</a></li>
+            <li><a href="{% url 'continuar_viendo' %}" {% if actual == 'continuar_viendo' %}aria-current="page"{% endif %}>Continuar viendo</a></li>
+            <li><a href="{% url 'mi_lista' %}" {% if actual == 'mi_lista' %}aria-current="page"{% endif %}>Mi lista</a></li>
+            <li><a href="{% url 'perfiles' %}" {% if actual == 'perfiles' or actual == 'perfil_editar' %}aria-current="page"{% endif %}>Perfiles</a></li>
+            <li><a href="{% url 'planes' %}" {% if actual == 'planes' %}aria-current="page"{% endif %}>Planes</a></li>
+          {% elif request.session.admin_id %}
+            <li><a href="{% url 'catalogo_admin' %}" {% if actual == 'catalogo_admin' %}aria-current="page"{% endif %}>Catálogo</a></li>
+            <li><a href="{% url 'informe_ingresos' %}" {% if actual == 'informe_ingresos' %}aria-current="page"{% endif %}>Ingresos</a></li>
+            <li><a href="{% url 'informe_consumo' %}" {% if actual == 'informe_consumo' %}aria-current="page"{% endif %}>Consumo</a></li>
+          {% else %}
+            <li><a href="{% url 'login' %}" {% if actual == 'login' %}aria-current="page"{% endif %}>Entrar</a></li>
+            <li><a href="{% url 'registro' %}" {% if actual == 'registro' %}aria-current="page"{% endif %}>Crear cuenta</a></li>
+            <li><a href="{% url 'admin_login' %}" {% if actual == 'admin_login' %}aria-current="page"{% endif %}>Administración</a></li>
+          {% endif %}
+        </ul>
+      </nav>
+      {% if request.session.account_id or request.session.admin_id %}
+        <div class="sesion">
+          <p class="sesion__quien">
+            {% if request.session.account_id %}
+              {% if request.session.profile_name %}Viendo como{% else %}Cuenta de{% endif %}
+              <strong>{{ request.session.profile_name|default:request.session.account_name }}</strong>
+            {% else %}
+              Administración
+              <strong>{{ request.session.admin_email }}</strong>
+            {% endif %}
+          </p>
+          <form method="post" action="{% url 'logout' %}" class="en-linea">
+            {% csrf_token %}
+            <button type="submit" class="boton--chico">Salir</button>
+          </form>
+        </div>
+      {% endif %}
+    </div>
+    <div class="bombillos bombillos--alterno" aria-hidden="true"></div>
+  </header>
+  {% endwith %}
+
+  <main id="contenido" class="{% block ancho %}{% endblock %}">
+    {% if messages %}
+      <div class="avisos" role="status">
+        {% for m in messages %}<p class="aviso aviso--{{ m.level_tag }}">{{ m }}</p>{% endfor %}
+      </div>
+    {% endif %}
+    {% block contenido %}{% endblock %}
+  </main>
+
+  <footer class="pie">CineConecta · función simulada para SID2. Ninguna boleta se cobra de verdad.</footer>
+</body>
+</html>

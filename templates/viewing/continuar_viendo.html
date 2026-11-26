@@ -1,103 +1,48 @@
-
-<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Continuar viendo - CineConecta</title>
-  <style>
-    body {
-      font-family: sans-serif;
-      margin: 2rem;
-    }
-    .selector-perfil {
-      margin-bottom: 1.5rem;
-      background: #f8f9fa;
-      padding: 0.8rem;
-      border-radius: 6px;
-    }
-    .card {
-      border: 1px solid #ccc;
-      padding: 1rem;
-      margin-bottom: 1rem;
-      border-radius: 6px;
-      max-width: 600px;
-    }
-    progress {
-      width: 100%;
-      height: 20px;
-    }
-    .btn-reproducir {
-      background-color: #28a745;
-      color: white;
-      padding: 8px 14px;
-      border: none;
-      border-radius: 4px;
-      cursor: pointer;
-    }
-  </style>
-</head>
-<body>
-  <p><a href="{% url 'home' %}">← Volver al inicio</a></p>
-
-  <h1>Continuar viendo</h1>
+{% extends "base.html" %}
+{% block titulo %}Continuar viendo{% endblock %}
+{% block contenido %}
+  <header class="encabezado">
+    <span class="antetitulo">Intermedio</span>
+    <h1>Continuar viendo</h1>
+    {% if perfil_actual %}<p>Lo que <strong>{{ perfil_actual.name }}</strong> dejó a medias, con la última posición guardada.</p>{% endif %}
+  </header>
 
   {% if error %}
-    <p>{{ error }}</p>
+    <div class="avisos" role="alert"><p class="aviso aviso--error">{{ error }}</p></div>
   {% else %}
-    <div class="selector-perfil">
-      <form method="get" action="{% url 'continuar_viendo' %}">
-        <label for="perfil_id"><strong>Seleccionar perfil:</strong></label>
+    <form method="get" action="{% url 'continuar_viendo' %}" class="filtros">
+      <label class="campo campo--ancho" for="perfil_id"><span>Perfil</span>
         <select name="perfil_id" id="perfil_id" onchange="this.form.submit()">
           {% for p in perfiles %}
-            <option value="{{ p.id }}" {% if p.id == perfil_actual.id %}selected{% endif %}>
-              {{ p.name }}
-            </option>
+            <option value="{{ p.id }}" {% if p.id == perfil_actual.id %}selected{% endif %}>{{ p.name }}</option>
           {% endfor %}
         </select>
-        <noscript>
-          <button type="submit">Cambiar perfil</button>
-        </noscript>
-      </form>
+      </label>
+      <noscript><button type="submit">Cambiar perfil</button></noscript>
+    </form>
+
+    <div class="butacas separado">
+      {% for item in items %}
+        <article class="boleta boleta--{{ item.contentType }}">
+          <span class="boleta__serie">{% if item.contentType == 'MOVIE' %}PELÍCULA{% elif item.contentType == 'SERIES' %}SERIE{% else %}DOCUMENTAL{% endif %} · {{ item.percentage }}%</span>
+          <h2>{{ item.title }}</h2>
+          <div class="cinta">
+            <div class="cinta__datos boleta__dato"><span>Va en {{ item.lastPositionSeconds }} s</span><span>de {{ item.durationSeconds }} s</span></div>
+            <progress value="{{ item.lastPositionSeconds }}" max="{{ item.durationSeconds }}" aria-label="Progreso de {{ item.title }}">{{ item.percentage }}%</progress>
+          </div>
+          <div class="boleta__talon">
+            <form method="post" action="{% url 'iniciar_reproduccion' %}" class="en-linea">
+              {% csrf_token %}
+              <input type="hidden" name="perfil_id" value="{{ perfil_actual.id }}">
+              <input type="hidden" name="content_id" value="{{ item.contentId }}">
+              {% if item.episodeId %}<input type="hidden" name="episode_id" value="{{ item.episodeId }}">{% endif %}
+              <button type="submit" class="boton--telon boton--chico">▶ Continuar</button>
+            </form>
+          </div>
+        </article>
+      {% empty %}
+        <p>No tiene contenidos pendientes. <a href="{% url 'catalogo_buscar' %}">Vaya a la cartelera</a>.</p>
+      {% endfor %}
     </div>
-
-    <h2>Contenidos pendientes de {{ perfil_actual.name }}</h2>
-
-    {% for item in items %}
-      <div class="card">
-        <h3>{{ item.title }}</h3>
-
-        <p><strong>Tipo:</strong> {{ item.contentType }}</p>
-
-        <p>
-          <strong>Posición guardada:</strong>
-          {{ item.lastPositionSeconds }} de {{ item.durationSeconds }} segundos
-        </p>
-
-        <progress
-          value="{{ item.lastPositionSeconds }}"
-          max="{{ item.durationSeconds }}">
-        </progress>
-
-        <p><strong>Progreso:</strong> {{ item.percentage }}%</p>
-
-        <form method="post" action="{% url 'iniciar_reproduccion' %}">
-          {% csrf_token %}
-          <input type="hidden" name="perfil_id" value="{{ perfil_actual.id }}">
-          <input type="hidden" name="content_id" value="{{ item.contentId }}">
-
-          {% if item.episodeId %}
-            <input type="hidden" name="episode_id" value="{{ item.episodeId }}">
-          {% endif %}
-
-          <button type="submit" class="btn-reproducir">
-            ▶ Continuar reproducción
-          </button>
-        </form>
-      </div>
-    {% empty %}
-      <p>No tienes contenidos pendientes para continuar viendo.</p>
-    {% endfor %}
   {% endif %}
-</body>
-</html>
+{% endblock %}
