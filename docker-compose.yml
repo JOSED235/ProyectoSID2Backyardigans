@@ -52,7 +52,7 @@ services:
 
   # Carga de MongoDB en cada arranque; todos los pasos se pueden repetir sin duplicar datos.
   # Orden: validador e índices, administrador de prueba, contenidos y sesiones históricas
-  # (leen PostgreSQL) y volumen del catálogo. Termina y queda en estado "exited (0)".
+  # (leen PostgreSQL), validadores de my_list y viewing_* y volumen del catálogo. Termina y queda en estado "exited (0)".
   semillas:
     build: .
     env_file: .env
@@ -66,6 +66,7 @@ services:
       sh -c "python -m catalog.setup_db
       && python manage.py shell < scripts/semilla_admin.py
       && python manage.py shell < scripts/semilla_mongo.py
+      && python manage.py shell < scripts/aplicar_validadores_mongo.py
       && python -m catalog.seed --total 500"
     depends_on:
       postgres:

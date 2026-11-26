@@ -15,3 +15,6 @@ Thumbs.db
 .venv/
 __pycache__/
 *.pyc
+
+# Contexto local de Claude Code
+CLAUDE.md
