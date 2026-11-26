@@ -322,7 +322,7 @@ Cada uno agrega aquí lo que va terminando.
 - Seleccionar guarda `profile_id` en la sesión, que es lo que leen Mi lista y la reproducción.
 - Todas las consultas filtran por el `accountId` de la sesión. Un perfil de otra cuenta responde 404, sin revelar si existe (RF-CUE06).
 - `scripts/prueba_perfiles.py`: 11 pruebas, todas pasan.
-- **Para Samuel:** `prueba_reproduccion.py` falla en `main` porque espera 2 sesiones históricas y la semilla ahora crea 5 (y cada corrida agrega más).
+- `prueba_reproduccion.py` fallaba porque contaba las sesiones `historica-*` de la semilla; corregido el 2026-11-26 (las excluye y limpia lo que deja una corrida interrumpida).
 - Pendiente: registro, historial de suscripciones y pagos, y usuarios de base de datos con privilegios mínimos (RNF17).
 
 **25/11/2026 - Juli: registro de cuentas (RF-CUE01 a 03)**
@@ -334,6 +334,7 @@ Cada uno agrega aquí lo que va terminando.
 - El login con credenciales inválidas ahora responde 401, como pide RF-CUE04.
 - `scripts/prueba_registro.py`: 5 pruebas, todas pasan. Las de perfiles y las de Samuel siguen pasando.
 - Pendiente: historial de suscripciones y pagos (RF-CUE05) y usuarios de base de datos con privilegios mínimos (RNF17).
+
 **24/11/2026 - Ivan: catálogo en MongoDB**
 
 - Colección `contents` con validador `$jsonSchema` (`oneOf` por tipo y atributos adicionales permitidos) y 5 índices (`catalog/setup_db.py`).

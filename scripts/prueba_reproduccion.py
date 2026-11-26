@@ -31,6 +31,9 @@ cid_pelicula_adulta = "c1000000-0000-0000-0000-000000000002"    # 105 min = 6300
 
 # Limpieza previa exclusiva del contenido de prueba para el perfil de Ana
 db.viewing_progress.delete_many({"profileId": 3, "contentId": cid_pelicula_familiar})
+# Sesiones que dejó una corrida anterior interrumpida; las históricas de la semilla se conservan.
+db.viewing_sessions.delete_many({"profileId": 3, "contentId": cid_pelicula_familiar,
+                                 "_id": {"$not": {"$regex": "^historica-"}}})
 
 # 1. Integración con autorización: rechazos no generan sesiones
 c_bruno = Client()
@@ -184,7 +187,9 @@ s2_id = data_s2['session_id']
 assert s2_id != s1_id, "Debe generar un nuevo identificador de sesión"
 
 # Comprobar que en viewing_sessions existen exactamente dos documentos independientes
-sesiones = list(db.viewing_sessions.find({"profileId": 3, "contentId": cid_pelicula_familiar}))
+# Se excluyen las sesiones históricas de semilla_mongo.py (_id "historica-<subscriptionId>").
+sesiones = list(db.viewing_sessions.find({"profileId": 3, "contentId": cid_pelicula_familiar,
+                                          "_id": {"$not": {"$regex": "^historica-"}}}))
 assert len(sesiones) == 2, f"Deben existir 2 sesiones históricas, encontradas {len(sesiones)}"
 s1_verif = next(s for s in sesiones if s['_id'] == s1_id)
 s2_verif = next(s for s in sesiones if s['_id'] == s2_id)
