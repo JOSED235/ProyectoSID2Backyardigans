@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Administrar catálogo - CineConecta</title>
+  <style>
+    body { font-family: sans-serif; margin: 2rem; }
+    table { border-collapse: collapse; width: 100%; margin-top: 1rem; }
+    th, td { border-bottom: 1px solid #ddd; padding: .4rem; text-align: left; font-size: .9rem; vertical-align: top; }
+    textarea { width: 100%; font-family: monospace; }
+    .msg-success { color: green; font-weight: bold; }
+    .msg-error { color: #b00; font-weight: bold; }
+    code { font-size: .8rem; }
+    form.en-linea { display: inline; }
+  </style>
+</head>
+<body>
+  <p><a href="{% url 'home' %}">← Volver al inicio</a></p>
+  <h1>Administrar catálogo (RF-CAT01 a RF-CAT09)</h1>
+  {% for message in messages %}<p class="msg-{{ message.tags }}">{{ message }}</p>{% endfor %}
+
+  <details>
+    <summary><strong>Registrar contenido</strong> (queda en DRAFT; el servidor genera contentId y episodeId)</summary>
+    <form method="post" action="{% url 'catalogo_admin_crear' %}">
+      {% csrf_token %}
+      <textarea name="documento" rows="15">{
+  "type": "MOVIE",
+  "title": "Nueva película",
+  "synopsis": "Sinopsis.",
+  "releaseYear": 2026,
+  "genres": ["Drama"],
+  "productionCountries": ["CO"],
+  "audioLanguages": ["es"],
+  "subtitleLanguages": ["en"],
+  "ageRating": 12,
+  "coverUrl": "https://cdn.cineconecta.example/portadas/nueva.jpg",
+  "durationMinutes": 100,
+  "directors": ["Nombre Apellido"],
+  "cast": [{"actorName": "Actor", "characterName": "Personaje"}]
+}</textarea>
+      <button type="submit">Registrar</button>
+    </form>
+  </details>
+
+  <form method="get">
+    <label>Estado
+      <select name="status" onchange="this.form.submit()">
+        <option value="">Todos</option>
+        <option value="DRAFT" {% if request.GET.status == "DRAFT" %}selected{% endif %}>DRAFT</option>
+        <option value="PUBLISHED" {% if request.GET.status == "PUBLISHED" %}selected{% endif %}>PUBLISHED</option>
+        <option value="RETIRED" {% if request.GET.status == "RETIRED" %}selected{% endif %}>RETIRED</option>
+      </select>
+    </label>
+    <small>Se muestran los primeros 200 por título.</small>
+  </form>
+
+  <table>
+    <tr><th>Título</th><th>Tipo</th><th>Año</th><th>Clasif.</th><th>Estado</th><th>contentId</th><th>Acciones</th></tr>
+    {% for c in contenidos %}
+      <tr>
+        <td>{{ c.title }}</td><td>{{ c.type }}</td><td>{{ c.releaseYear }}</td><td>{{ c.ageRating }}+</td>
+        <td>{{ c.status }}</td><td><code>{{ c.contentId }}</code></td>
+        <td>
+          {% if c.status == "DRAFT" %}
+            <form class="en-linea" method="post" action="{% url 'catalogo_admin_publicar' c.contentId %}">{% csrf_token %}<button>Publicar</button></form>
+          {% endif %}
+          {% if c.status != "RETIRED" %}
+            <form class="en-linea" method="post" action="{% url 'catalogo_admin_retirar' c.contentId %}">{% csrf_token %}<button>Retirar</button></form>
+            <details>
+              <summary>Editar o agregar atributo</summary>
+              <form method="post" action="{% url 'catalogo_admin_actualizar' c.contentId %}">
+                {% csrf_token %}
+                <textarea name="documento" rows="3" placeholder='{"synopsis": "Nueva sinopsis", "premios": ["India Catalina"]}'></textarea>
+                <button>Guardar cambios</button>
+              </form>
+            </details>
+          {% endif %}
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7">No hay contenidos.</td></tr>
+    {% endfor %}
+  </table>
+</body>
+</html>

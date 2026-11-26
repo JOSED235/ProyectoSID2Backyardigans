@@ -57,12 +57,14 @@ División por módulos verticales: cada persona tiene backend, pantallas, datos 
 - [ ] Login de administradores en MongoDB y verificación de permisos en el servidor (RF-ADM01, RF-ADM02, RNF01 a 03).
 - [~] README con instrucciones de ejecución (existe, se va actualizando).
 
-**Ivan: catálogo en MongoDB** (`catalog/`)
-- [ ] Colección `contents` con validador `$jsonSchema` e índices, y carga del catálogo (los tres tipos, series con varias temporadas, volumen grande para mediciones). El diseño ya está en `docs/modelo-de-datos.md`.
-- [ ] Administración del catálogo: registrar, actualizar, publicar, retirar (RF-CAT01 a 09).
-- [ ] Búsqueda por título, filtros, paginación y detalle de serie (RF-BUS01 a 05, RNF10, RNF11).
-- [ ] Comparación antes y después de una consulta en MongoDB (RNF09).
-- [ ] Entrega previa: justificación de la adecuación de MongoDB, con ventajas y limitaciones.
+**Ivan: catálogo en MongoDB** (`catalog/`, rama `feat/catalogo-mongodb`)
+- [x] `contents` con `$jsonSchema` (`oneOf` por tipo, admite atributos adicionales) y 5 índices: `python -m catalog.setup_db [--comprobar]`.
+- [x] Administración RF-CAT01 a 09 en `catalog/services.py` (`Catalogo`) y `/catalogo/admin/` (exige `admin_id`). Se crea en DRAFT, los ids los genera el servidor, retirar no borra, `retiredEpisodeIds` y condición optimista sobre `updatedAt`.
+- [x] Búsqueda RF-BUS01 a 05 en `/catalogo/buscar/` y `/catalogo/contenido/<id>/`: prefijo sobre `titleSearch` (sin tildes), filtros, paginación y detalle de serie. Perfil y suscripción con las funciones de `viewing/services.py`. Para Samuel: `get_playable` y `get_summaries`.
+- [x] `python -m catalog.seed --total N`: 6 demo con id fijo (los 4 de `semilla_mongo.py` más 2) y volumen determinista. `python -m catalog.benchmark` escribe `docs/resultados_mongodb.md`.
+- [x] Documentos: `docs/justificacion_mongodb.md` (RP17), `docs/modelo_documental.md` (RP15, índices) y `docs/bitacora_iag.md`.
+- [x] 90 pruebas con mongomock: `.venv\Scripts\python.exe -m unittest discover -s catalog/tests -t .` (requiere `pip install -r catalog/requirements-dev.txt`).
+- [ ] **Pendiente:** correr `setup_db --comprobar`, `seed --total 500`, `seed --total 50000` y `benchmark` contra MongoDB. La URI de Atlas no se ha entregado; sirve el `mongo` de Docker. Sin esto no hay `docs/resultados_mongodb.md`.
 
 **Samuel: actividad de visualización e integración** (`viewing/`, `reports/`)
 - [x] PR #1 fusionado el 2026-11-17 (rama `feat/visualizacion-integracion`): Mi lista, autorización de reproducción en las dos bases, reproducción simulada (START/PAUSE/SEEK/END), sesiones, progreso, Continuar viendo, conciliación de progreso (RNF07, `conciliar_progreso_perfil`), respuestas 503 ante caída de una base (RNF08) e informe de consumo con CSV en `/reportes/consumo/`.
@@ -94,3 +96,4 @@ División por módulos verticales: cada persona tiene backend, pantallas, datos 
 - 2026-11-17 (4): el informe de consumo ahora toma los días en hora de Colombia (reutiliza `_inicio_del_dia_utc`); quitadas líneas en blanco al inicio de `settings.py` y dos `urls.py`. Revisados RF-ADM04 y RNF08 contra la especificación: quedan tres pendientes de Samuel.
 - 2026-11-18: revisado y fusionado el PR #2 de Samuel (RF-ADM04 perfiles distintos, RNF08 cierre por inactividad). Conflicto en `reports/services.py` con el cambio de hora de Colombia: se conservan ambos. El documento de RNF08 describía el servicio `viewing-cleanup` pero no estaba en `docker-compose.yml`; se agregó. README con la sección de avances de Samuel. Las 8 pruebas de visualización y reportes pasan en Docker (`prueba_suscripciones` no se corrió: necesita base recién cargada).
 - 2026-11-18 (2): sesiones históricas con cambio de plan en `semilla_mongo.py` (último pendiente de Samuel). Informe de consumo 2026-09-01 a 2026-11-30: Básico, Estándar y Premium con un perfil distinto cada uno. Quedan Ivan (catálogo completo) y Juli (registro, perfiles, login de administradores, RNF17).
+- 2026-11-24: catálogo de Ivan en `catalog/` (esquema, validación, administración, búsqueda, semilla, benchmark y documentos) en un solo commit sobre `feat/catalogo-mongodb`; 90 pruebas con mongomock. No se ha probado contra MongoDB (URI pendiente y Docker apagado). Rutas nuevas: `/catalogo/` en `cineconecta/urls.py` y un enlace en `home.html`.
