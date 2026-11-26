@@ -1,3 +1,5 @@
+from datetime import timezone
+
 import bcrypt
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
@@ -88,6 +90,39 @@ def login_view(request):
         error, status = 'Credenciales inválidas', 401
 
     return render(request, 'accounts/login.html', {'error': error, 'titulo': 'Iniciar sesión'}, status=status)
+
+
+def historial_view(request):
+    """Historial de suscripciones y pagos de la cuenta (RF-CUE05)."""
+    # La cuenta sale de la sesión, nunca de la URL: solo se ve el historial propio (RF-CUE06).
+    account_id = request.session.get('account_id')
+    if not account_id:
+        return redirect('login')
+
+    with connection.cursor() as cur:
+        cur.execute(
+            "SELECT s.subscriptionId, pl.name, pl.price, s.startsAt, s.endsAt,"
+            "       CASE WHEN s.startsAt <= LOCALTIMESTAMP AND LOCALTIMESTAMP < s.endsAt"
+            "            THEN 'VIGENTE' ELSE 'VENCIDA' END,"
+            "       p.paymentId, p.amount, p.paidAt, p.reference"
+            " FROM subscriptions s"
+            " JOIN plans pl ON pl.planId = s.planId"
+            " LEFT JOIN payments p ON p.subscriptionId = s.subscriptionId"
+            " WHERE s.accountId = %s"
+            " ORDER BY s.startsAt DESC",
+            [account_id],
+        )
+        filas = cur.fetchall()
+
+    # Las fechas se guardan en UTC sin zona; se marcan como UTC y la plantilla
+    # las muestra en hora de Colombia (TIME_ZONE).
+    utc = lambda f: f.replace(tzinfo=timezone.utc) if f else None
+    suscripciones = [
+        {'id': f[0], 'plan': f[1], 'precio': f[2], 'inicio': utc(f[3]), 'fin': utc(f[4]), 'estado': f[5],
+         'pago_id': f[6], 'monto': f[7], 'pagado': utc(f[8]), 'referencia': f[9]}
+        for f in filas
+    ]
+    return render(request, 'accounts/historial.html', {'suscripciones': suscripciones})
 
 
 @sensitive_post_parameters('password')

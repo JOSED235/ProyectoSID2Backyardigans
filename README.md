@@ -18,7 +18,7 @@ Aplicación web con Django, PostgreSQL y MongoDB.
 
 Solo hace falta Docker Desktop. No hay que instalar Python, PostgreSQL ni MongoDB.
 
-1. Copiar `.env.example` como `.env` y llenar `DJANGO_SECRET_KEY` (cualquier texto largo y aleatorio), `PG_USER` y `PG_PASSWORD` (los que quiera: Docker crea ese usuario).
+1. Copiar `.env.example` como `.env` y llenar `DJANGO_SECRET_KEY` (cualquier texto largo y aleatorio), `PG_USER` y `PG_PASSWORD` (los que quiera: Docker crea ese usuario) y las contraseñas `PG_APP_PASSWORD`, `MONGO_ROOT_PASSWORD` y `MONGO_APP_PASSWORD` (solo letras y números). En `MONGO_URI` poner la misma `MONGO_APP_PASSWORD`.
 2. Si ya tiene un PostgreSQL local en el 5432, poner `PG_PORT=5433`. Si el 8000 está ocupado, poner `WEB_PORT=8001`.
 3. Con Docker Desktop abierto, desde la carpeta del proyecto:
 
@@ -26,7 +26,7 @@ Solo hace falta Docker Desktop. No hay que instalar Python, PostgreSQL ni MongoD
 docker compose up -d --build
 ```
 
-Levanta cuatro contenedores: `postgres` (PostgreSQL 18), `mongo` (MongoDB 8), `web` (Django) y `viewing-cleanup`, que cada 5 minutos cierra las reproducciones sin actividad (RNF08). La aplicación queda en http://localhost:8000 (o el `WEB_PORT`) y se recarga sola al guardar el código. El primer arranque crea las tablas y carga los datos de prueba (`01` y `02`).
+Levanta cuatro contenedores: `postgres` (PostgreSQL 18), `mongo` (MongoDB 8), `web` (Django) y `viewing-cleanup`, que cada 5 minutos cierra las reproducciones sin actividad (RNF08). La aplicación queda en http://localhost:8000 (o el `WEB_PORT`) y se recarga sola al guardar el código. El primer arranque crea las tablas, carga los datos de prueba (`01` y `02`) y crea los usuarios de la aplicación en las dos bases (RNF17).
 
 | Para | Comando |
 |---|---|
@@ -35,14 +35,14 @@ Levanta cuatro contenedores: `postgres` (PostgreSQL 18), `mongo` (MongoDB 8), `w
 | Correr un comando de Django | `docker compose exec web python manage.py <comando>` |
 | Ejecutar un script SQL | `docker compose exec postgres psql -U postgres -d cineconecta -f /sql/03_volumen.sql` |
 | Abrir psql | `docker compose exec postgres psql -U postgres -d cineconecta` |
-| Abrir mongosh | `docker compose exec mongo mongosh cineconecta` |
+| Abrir mongosh | `docker compose exec mongo mongosh -u root -p <MONGO_ROOT_PASSWORD> --authenticationDatabase admin cineconecta` |
 | Detener sin borrar datos | `docker compose stop` |
 | Empezar de cero (borra los datos) | `docker compose down -v` y luego `docker compose up -d --build` |
 | Reconstruir tras cambiar `requirements.txt` | `docker compose up -d --build` |
 
 En Git Bash, anteponer `MSYS_NO_PATHCONV=1` a los comandos con rutas `/sql/...` para que no las cambie. Cambie `postgres` por su `PG_USER` si usa otro.
 
-Dentro de Docker la aplicación se conecta a las bases por el nombre del servicio (`postgres`, `mongo`). `docker-compose.yml` reemplaza `PG_HOST`, `PG_PORT` y `MONGO_URI` del `.env` solo para el contenedor `web`. Desde el equipo (pgAdmin, Compass o el venv) se usan `localhost`, el `PG_PORT` y el 27017.
+Dentro de Docker la aplicación se conecta a las bases por el nombre del servicio (`postgres`, `mongo`). `docker-compose.yml` reemplaza `PG_HOST`, `PG_PORT` y `MONGO_URI` del `.env` solo para el contenedor `web`. Desde el equipo (pgAdmin, Compass o el venv) se usan `localhost`, el `PG_PORT` y el 27017. En Compass, conectarse con el `MONGO_URI` del `.env`.
 
 ## Opción B: en el equipo
 
@@ -71,6 +71,12 @@ Crear las tablas y cargar los datos de prueba con los scripts de `sql/postgres/`
 ```bash
 psql -U postgres -d cineconecta -f sql/postgres/01_esquema.sql
 psql -U postgres -d cineconecta -f sql/postgres/02_datos.sql
+```
+
+Crear el usuario de la aplicación (RNF17), con la misma contraseña que `PG_APP_PASSWORD` del `.env`:
+
+```bash
+psql -U postgres -d cineconecta -v app_user=cineconecta_app -v app_password=SU_CONTRASEÑA -f sql/postgres/07_usuario_app.sql
 ```
 
 | Script | Qué hace |
@@ -133,6 +139,31 @@ La cuenta nueva no tiene suscripción, así que para crear perfiles primero hay 
 
 ```bash
 docker compose exec -T web sh -c "python manage.py shell < scripts/prueba_registro.py"
+```
+
+## Probar los usuarios de base de datos (RNF17)
+
+La aplicación se conecta con `cineconecta_app` en las dos bases, no con el dueño:
+
+| Base | Puede | No puede |
+|---|---|---|
+| PostgreSQL | Leer las cinco tablas; insertar en `accounts`, `profiles`, `subscriptions` y `payments`; actualizar `accounts` (para el bloqueo `FOR UPDATE`) y `profiles` | Borrar filas, cambiar `plans`, `subscriptions` o `payments`, crear, alterar o borrar tablas, crear usuarios |
+| MongoDB | Leer, insertar, actualizar y borrar documentos; crear colecciones e índices | Borrar colecciones o índices, cambiar validadores (`collMod`), administrar usuarios. Sin usuario no se puede ni leer |
+
+Para comprobarlo en psql: `SET ROLE cineconecta_app;` y luego, por ejemplo, `DROP TABLE payments;` debe responder `must be owner of table payments`.
+
+Los scripts de carga y configuración que cambian la estructura se corren con el usuario dueño, no con el de la aplicación. Por ejemplo, el validador del catálogo:
+
+```bash
+docker compose exec -e MONGO_URI="mongodb://root:<MONGO_ROOT_PASSWORD>@mongo:27017/?authSource=admin" web python -m catalog.setup_db
+```
+
+## Probar el historial de suscripciones y pagos
+
+Entrar como `ana@prueba.com` y abrir "Historial de suscripciones y pagos" en el inicio (http://localhost:8000/cuenta/historial/). Deben salir tres suscripciones, de la más reciente a la más antigua: Estándar vigente, Estándar vencida y Básico vencida, cada una con su pago. `carla@prueba.com` ve "No tiene suscripciones". Prueba automática (no cambia datos):
+
+```bash
+docker compose exec -T web sh -c "python manage.py shell < scripts/prueba_historial.py"
 ```
 
 ## Probar el login de administradores
@@ -291,3 +322,21 @@ Cada uno agrega aquí lo que va terminando.
 - El login con credenciales inválidas ahora responde 401, como pide RF-CUE04.
 - `scripts/prueba_registro.py`: 5 pruebas, todas pasan. Las de perfiles y las de Samuel siguen pasando.
 - Pendiente: historial de suscripciones y pagos (RF-CUE05) y usuarios de base de datos con privilegios mínimos (RNF17).
+
+**25/11/2026 - Juli: historial de suscripciones y pagos (RF-CUE05)**
+
+- `/cuenta/historial/` lista las suscripciones de la cuenta con su plan, precio, inicio, fin, estado (VIGENTE o VENCIDA) y el pago (número, monto, fecha y referencia), de la más reciente a la más antigua. Usa el índice `ix_subs_account_start`.
+- La cuenta sale de la sesión, no de la URL, así que nadie puede ver el historial de otra (RF-CUE06).
+- Las fechas se guardan en UTC y se muestran en hora de Colombia.
+- `scripts/prueba_historial.py`: 4 pruebas, todas pasan.
+- Pendiente: usuarios de base de datos con privilegios mínimos (RNF17).
+
+**25/11/2026 - Juli: usuarios de base de datos con privilegios mínimos (RNF17)**
+
+- PostgreSQL: `sql/postgres/07_usuario_app.sql` crea `cineconecta_app` con permisos por tabla (ver "Probar los usuarios de base de datos"). Docker lo ejecuta en el primer arranque con `07_usuario_app.sh`; para una base ya creada: `docker compose exec postgres sh /sql/07_usuario_app.sh`. Django se conecta con `PG_APP_USER`.
+- MongoDB: Docker ahora arranca con usuario `root` y autenticación. `scripts/mongo_usuarios.js` crea el rol `cineconecta_app` (leer, insertar, actualizar, borrar documentos y crear índices) y su usuario. La aplicación se conecta con él.
+- `admins` tiene validador `$jsonSchema`: exige correo, rol `ADMIN`, fecha y que `passwordHash` sea un hash bcrypt.
+- Comprobado: el usuario de la aplicación no puede borrar filas, cambiar planes o pagos, crear o borrar tablas ni colecciones, cambiar validadores ni crear usuarios. Todas las pruebas pasan con los usuarios nuevos, salvo `prueba_reproduccion.py`, que ya fallaba antes.
+- `prueba_perfiles.py` y `prueba_registro.py` borran sus datos de prueba con el usuario dueño (`PG_USER`), porque el de la aplicación no puede borrar.
+- **Para todos:** agregar al `.env` las variables nuevas de `.env.example` y empezar de cero una vez (`docker compose down -v` y `docker compose up -d --build`), porque MongoDB solo crea los usuarios con el volumen vacío. Después cargar `semilla_mongo.py` y `semilla_admin.py`.
+- **Para Ivan:** `catalog.setup_db` usa `collMod`, que el usuario de la aplicación no tiene. Correrlo con el usuario `root` (ver el comando arriba).

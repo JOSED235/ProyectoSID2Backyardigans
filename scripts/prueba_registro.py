@@ -5,17 +5,29 @@ Ejecutar dentro de Docker, con los datos de 02_datos.sql:
 
 Al final borra la cuenta de prueba (prueba.registro@prueba.com).
 """
+import os
+
+import psycopg
 from django.conf import settings
 from django.db import connection
 from django.test import Client
 
 settings.ALLOWED_HOSTS.append('testserver')
+
+
+def como_dueno(consulta, params=None):
+    """Limpieza de datos de prueba. El usuario de la aplicación no puede borrar (RNF17),
+    así que se usa el dueño de la base (PG_USER del .env)."""
+    with psycopg.connect(host=os.environ['PG_HOST'], port=os.environ['PG_PORT'], dbname=os.environ['PG_DB'],
+                         user=os.environ['PG_USER'], password=os.environ['PG_PASSWORD'], autocommit=True) as con:
+        con.execute(consulta, params)
+
+
 CORREO = 'prueba.registro@prueba.com'
 
 
 def limpiar():
-    with connection.cursor() as cur:
-        cur.execute('DELETE FROM accounts WHERE LOWER(email) = %s', [CORREO])
+    como_dueno('DELETE FROM accounts WHERE LOWER(email) = %s', [CORREO])
 
 
 def registrar(**campos):
