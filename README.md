@@ -119,6 +119,22 @@ Para probar:
 | `ana@prueba.com` y `clave12345` | Vuelve al inicio con "Hola, Ana Prueba" |
 | Botón "Cerrar sesión" | Vuelve a mostrar "Iniciar sesión" |
 
+## Probar el registro
+
+Entrar a http://localhost:8000/cuenta/registro/ (o "Crear cuenta" en el inicio):
+
+| Qué escribir | Qué debe pasar |
+|---|---|
+| Contraseña de menos de 8 caracteres o correo mal escrito | Mensaje de error (400) |
+| `ANA@prueba.com` como correo | "El correo ya está registrado" (409) |
+| Datos nuevos y válidos | Crea la cuenta, inicia sesión y vuelve al inicio con "Hola, nombre" |
+
+La cuenta nueva no tiene suscripción, así que para crear perfiles primero hay que contratar un plan. Prueba automática (borra al final la cuenta que crea):
+
+```bash
+docker compose exec -T web sh -c "python manage.py shell < scripts/prueba_registro.py"
+```
+
 ## Probar el login de administradores
 
 Primero crear el administrador de prueba en MongoDB (se puede repetir, no lo duplica):
@@ -265,3 +281,13 @@ Cada uno agrega aquí lo que va terminando.
 - `scripts/prueba_perfiles.py`: 11 pruebas, todas pasan.
 - **Para Samuel:** `prueba_reproduccion.py` falla en `main` porque espera 2 sesiones históricas y la semilla ahora crea 5 (y cada corrida agrega más).
 - Pendiente: registro, historial de suscripciones y pagos, y usuarios de base de datos con privilegios mínimos (RNF17).
+
+**25/11/2026 - Juli: registro de cuentas (RF-CUE01 a 03)**
+
+- `/cuenta/registro/` valida nombre (1 a 150), correo (formato y máximo 254) y contraseña (mínimo 8). Si algo está mal responde 400.
+- El correo se guarda en minúscula. Si ya existe, el índice `ux_accounts_email_ci` rechaza el `INSERT` y se responde 409 "El correo ya está registrado".
+- La contraseña se guarda solo como hash bcrypt de costo 12 con sal incluida. Las vistas de registro y login usan `sensitive_post_parameters`, así la contraseña no aparece en los reportes de error de Django.
+- Al registrarse queda con la sesión iniciada.
+- El login con credenciales inválidas ahora responde 401, como pide RF-CUE04.
+- `scripts/prueba_registro.py`: 5 pruebas, todas pasan. Las de perfiles y las de Samuel siguen pasando.
+- Pendiente: historial de suscripciones y pagos (RF-CUE05) y usuarios de base de datos con privilegios mínimos (RNF17).

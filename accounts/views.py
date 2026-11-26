@@ -1,7 +1,10 @@
 import bcrypt
-from django.db import connection
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
+from django.db import IntegrityError, connection
 from django.http import Http404
 from django.shortcuts import redirect, render
+from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_POST
 
 from cineconecta.mongo import db
@@ -9,8 +12,57 @@ from cineconecta.mongo import db
 from . import perfiles
 
 
+@sensitive_post_parameters('password')  # si hay un error, Django no muestra la contraseña en el reporte
+def registro_view(request):
+    """Registro de cuentas (RF-CUE01 a 03)."""
+    error, status = None, 200
+    datos = {'full_name': '', 'email': ''}
+
+    if request.method == 'POST':
+        full_name = request.POST.get('full_name', '').strip()
+        email = request.POST.get('email', '').strip().lower()
+        password = request.POST.get('password', '')
+        datos = {'full_name': full_name, 'email': email}
+
+        try:
+            validate_email(email)
+            correo_valido = len(email) <= 254
+        except ValidationError:
+            correo_valido = False
+
+        if not 1 <= len(full_name) <= 150:
+            error, status = 'El nombre debe tener entre 1 y 150 caracteres.', 400
+        elif not correo_valido:
+            error, status = 'Correo no válido.', 400
+        elif len(password) < 8:
+            error, status = 'La contraseña debe tener al menos 8 caracteres.', 400
+        else:
+            # Se guarda solo el hash. gensalt(12) crea una sal aleatoria con costo 12,
+            # y bcrypt la incluye dentro del hash (RF-CUE03).
+            password_hash = bcrypt.hashpw(password.encode(), bcrypt.gensalt(12)).decode()
+            try:
+                with connection.cursor() as cur:
+                    cur.execute(
+                        'INSERT INTO accounts (fullName, email, passwordHash) VALUES (%s, %s, %s)'
+                        ' RETURNING accountId',
+                        [full_name, email, password_hash],
+                    )
+                    account_id = cur.fetchone()[0]
+            except IntegrityError:
+                # ux_accounts_email_ci: el correo ya existe, sin importar mayúsculas (RF-CUE02).
+                error, status = 'El correo ya está registrado.', 409
+            else:
+                request.session.flush()
+                request.session['account_id'] = account_id
+                request.session['account_name'] = full_name
+                return redirect('home')
+
+    return render(request, 'accounts/registro.html', {'error': error, 'datos': datos}, status=status)
+
+
+@sensitive_post_parameters('password')
 def login_view(request):
-    error = None
+    error, status = None, 200
 
     if request.method == 'POST':
         email = request.POST.get('email', '').strip().lower()
@@ -33,14 +85,15 @@ def login_view(request):
 
         # Mismo mensaje si el correo no existe o si la contraseña está mal,
         # para no revelar qué correos están registrados.
-        error = 'Credenciales inválidas'
+        error, status = 'Credenciales inválidas', 401
 
-    return render(request, 'accounts/login.html', {'error': error, 'titulo': 'Iniciar sesión'})
+    return render(request, 'accounts/login.html', {'error': error, 'titulo': 'Iniciar sesión'}, status=status)
 
 
+@sensitive_post_parameters('password')
 def admin_login_view(request):
     """Login de administradores (RF-ADM01). Los administradores están en MongoDB."""
-    error = None
+    error, status = None, 200
 
     if request.method == 'POST':
         email = request.POST.get('email', '').strip().lower()
@@ -55,9 +108,10 @@ def admin_login_view(request):
             request.session['admin_email'] = admin['email']
             return redirect('home')
 
-        error = 'Credenciales inválidas'
+        error, status = 'Credenciales inválidas', 401
 
-    return render(request, 'accounts/login.html', {'error': error, 'titulo': 'Acceso de administradores'})
+    return render(request, 'accounts/login.html', {'error': error, 'titulo': 'Acceso de administradores'},
+                  status=status)
 
 
 def logout_view(request):
