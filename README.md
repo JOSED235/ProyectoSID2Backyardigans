@@ -9,7 +9,7 @@ Aplicación web con Django, PostgreSQL y MongoDB.
 | `cineconecta/` | Configuración del proyecto y conexión a MongoDB | |
 | `accounts/` | Cuentas, perfiles y administradores | Juli |
 | `subscriptions/` | Planes, suscripciones, pagos e informe de ingresos | Jose David |
-| `catalog/` | Catálogo y búsqueda | Ivan |
+| `catalog/` | Catálogo y búsqueda en MongoDB (ver "Catálogo en MongoDB") | Ivan |
 | `viewing/` | Mi lista, reproducción e informe de consumo | Samuel |
 | `templates/` | Plantillas HTML | |
 | `docs/` | Enunciado, requerimientos y modelo de datos | |
@@ -189,6 +189,49 @@ Con Docker (con el venv, quitar `docker compose exec web`). Las pruebas que cont
 
 Documentos de esta parte: `docs/catalogo-objetos-relacional.md` (RP16) y `docs/comparacion-indices-postgres.md` (RNF09, RP19).
 
+## Catálogo en MongoDB (Ivan)
+
+Módulo `catalog/`. La lógica (`schema.py`, `validation.py`, `documents.py`, `services.py`) no depende de Django y se prueba sin MongoDB; las vistas solo leen la sesión y PostgreSQL y llaman al servicio.
+
+> **Conexión a MongoDB: pendiente.** Aún no se ha entregado la URI de MongoDB (Atlas). Los scripts usan `MONGO_URI` y `MONGO_DB` del `.env`; con Docker sirve el `mongo` del `docker-compose.yml`. Cuando llegue la URI de Atlas, va **solo en el `.env`**: `MONGO_URI=` _(pendiente)_.
+>
+> **No se ha ejecutado contra un MongoDB real.** No hay cifras de rendimiento: `docs/resultados_mongodb.md` se genera con `benchmark` cuando haya base.
+
+| Paso | Comando (con Docker anteponer `docker compose exec web`) | Resultado esperado |
+|---|---|---|
+| Pruebas (sin MongoDB) | `.venv\Scripts\python.exe -m pip install -r catalog/requirements-dev.txt` y luego `.venv\Scripts\python.exe -m unittest discover -s catalog/tests -t .` | `Ran 90 tests ... OK` |
+| Colección, validador e índices | `python -m catalog.setup_db --comprobar` | Validador aplicado, 5 índices y los 4 documentos inválidos `rechazado` |
+| Datos de prueba | `python -m catalog.seed --total 500` | 6 demo con id fijo y 494 de volumen |
+| Volumen para medir | `python -m catalog.seed --total 50000` | 50 000 contenidos |
+| Antes y después (RNF09, RNF10) | `python -m catalog.benchmark --repeticiones 15` | Escribe `docs/resultados_mongodb.md` |
+
+Pantallas y API (las de administración exigen `admin_id` en la sesión, que guarda el login de administradores de Juli: 401 sin sesión, 403 sin rol, RNF02):
+
+| Ruta | Para qué |
+|---|---|
+| `/catalogo/buscar/?perfil_id=&q=&type=&genre=&language=&year=&page=&pageSize=` | Búsqueda por prefijo de título con filtros y paginación (RF-BUS01 a 04). `?formato=json` devuelve `{items, page, pageSize, totalItems, totalPages}` |
+| `/catalogo/contenido/<contentId>/?perfil_id=` | Detalle; en series, temporadas y episodios con botón Reproducir (RF-BUS05) |
+| `/catalogo/series/<contentId>/?perfil_id=` | RF-BUS05 en JSON; 404 si no es una serie disponible |
+| `/catalogo/admin/` | Lista, registrar (JSON en un formulario), editar, agregar atributo, publicar y retirar (RF-CAT01 a 09) |
+| `POST /catalogo/admin/contenidos/`, `.../<id>/`, `.../<id>/publicar/`, `.../<id>/retirar/`, `.../<id>/atributo/` | Las mismas acciones con cuerpo JSON. Errores 400 `{errors: [{field, reason}]}`, 404, 409 y 503 |
+
+**Para Samuel (visualización):** `from catalog.services import catalogo_por_defecto` y luego `get_playable(content_id, episode_id=None)` (tipo, estado, clasificación, duración en segundos y datos del episodio, o `None`) y `get_summaries(ids)` (resúmenes con estado en una sola consulta). `catalog.seed` carga los mismos 4 contenidos de `scripts/semilla_mongo.py` con los mismos ids, títulos, estados y clasificaciones. "La ruta del café" ahora tiene dos temporadas y se agregan "Selva adentro" (serie 16+) y "Páramos que respiran" (documental). La búsqueda se integró con la reproducción y Mi lista desde la página de detalle, sin cambiar `viewing/`.
+
+**Supuestos del catálogo:**
+
+- No estaba la implementación de referencia (`~/ref_catalogo/catalogo_mongodb/`) en este equipo: se construyó a partir de `docs/modelo-de-datos.md` y de la especificación.
+- El módulo vive en `catalog/` (la app que ya estaba asignada) y no en una carpeta nueva `catalogo/`.
+- La búsqueda es por **prefijo** del título normalizado (`titleSearch`: minúscula, sin tildes) con una expresión regular anclada que usa el índice. Se cambió el índice de texto que proponía el modelo de datos porque ese índice solo encuentra palabras completas.
+- `q` es opcional: sin `q` se navega el catálogo con los filtros. El género se compara exacto (como se guarda, por ejemplo `Drama`); el idioma se pasa a minúscula.
+- Se exige al menos un país de producción y un idioma de audio. Los subtítulos, los entrevistados y las fuentes son opcionales.
+- Solo se publica desde DRAFT, y una serie necesita al menos un episodio para publicarse. RETIRED es final: no se edita ni se vuelve a publicar.
+- Los ids nuevos son UUID v4. Los ids demo fijos (`c1000000-...`, `e1000000-...`) solo tienen formato UUID, para conservar los de la semilla de Samuel.
+- Los episodeId de episodios quitados se guardan en `retiredEpisodeIds` y no se aceptan de nuevo. Un índice único parcial impide que un episodeId esté en dos contenidos.
+- Las ediciones usan una condición optimista sobre `updatedAt`: si otro administrador guardó antes, se responde 409.
+- `setup_db` completa `titleSearch` en documentos cargados por otros scripts (solo agrega ese campo derivado).
+
+Documentos: `docs/justificacion_mongodb.md` (RP17), `docs/modelo_documental.md` (RP15, índices) y `docs/bitacora_iag.md` (parte de Ivan de la reflexión sobre IA).
+
 ## Uso de las bases en el código
 
 PostgreSQL se usa con la conexión normal de Django:
@@ -291,3 +334,9 @@ Cada uno agrega aquí lo que va terminando.
 - El login con credenciales inválidas ahora responde 401, como pide RF-CUE04.
 - `scripts/prueba_registro.py`: 5 pruebas, todas pasan. Las de perfiles y las de Samuel siguen pasando.
 - Pendiente: historial de suscripciones y pagos (RF-CUE05) y usuarios de base de datos con privilegios mínimos (RNF17).
+**24/11/2026 - Ivan: catálogo en MongoDB**
+
+- Colección `contents` con validador `$jsonSchema` (`oneOf` por tipo y atributos adicionales permitidos) y 5 índices (`catalog/setup_db.py`).
+- Administración del catálogo (RF-CAT01 a 09): registrar en DRAFT, actualizar, publicar, retirar sin borrar, atributos nuevos sin migrar e ids no reutilizables. Validación en la aplicación con errores `[{field, reason}]`.
+- Búsqueda (RF-BUS01 a 05): prefijo sin tildes, filtros combinables, paginación y detalle de serie. Exige un perfil activo de la cuenta y una suscripción vigente, y toma `maxAgeRating` de PostgreSQL.
+- Carga (`catalog/seed.py`) y medición (`catalog/benchmark.py`). 90 pruebas pasan con mongomock. **Falta correrlo contra MongoDB**: la URI está pendiente y por eso no hay cifras.
