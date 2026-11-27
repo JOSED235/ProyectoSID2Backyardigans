@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load espanol %}
 {% block titulo %}{{ c.title|default:"Contenido" }}{% endblock %}
 {% block contenido %}
   <a class="volver" href="{% url 'catalogo_buscar' %}?perfil_id={{ perfil_id }}">← Volver a la cartelera</a>
@@ -8,13 +9,13 @@
     <article class="ficha">
       <div class="afiche afiche--{{ c.type }}">
         <div class="afiche__lamina" aria-hidden="true">
-          <span class="afiche__tipo">{% if c.type == 'MOVIE' %}Película{% elif c.type == 'SERIES' %}Serie{% else %}Documental{% endif %}</span>
+          <span class="afiche__tipo">{{ c.type|es }}</span>
           <span class="afiche__titulo">{{ c.title }}</span>
           <span class="afiche__pie"><span>{{ c.releaseYear }}</span><span class="sello">{% if c.ageRating %}{{ c.ageRating }}+{% else %}TP{% endif %}</span></span>
         </div>
       </div>
       <div>
-        <span class="antetitulo">{% if c.type == 'MOVIE' %}Película{% elif c.type == 'SERIES' %}Serie{% else %}Documental{% endif %}</span>
+        <span class="antetitulo">{{ c.type|es }}</span>
         <h1>{{ c.title }}</h1>
         <p class="etiquetas"><span>{{ c.releaseYear }}</span><span>{% if c.ageRating %}{{ c.ageRating }}+{% else %}Todo público{% endif %}</span>{% if c.durationMinutes %}<span>{{ c.durationMinutes }} min</span>{% endif %}<span>{{ c.genres|join:", " }}</span></p>
         <p>{{ c.synopsis }}</p>
@@ -37,13 +38,13 @@
         </div>
 
         <dl class="creditos">
-          <dt>Audio</dt><dd>{{ c.audioLanguages|join:", " }}</dd>
-          {% if c.subtitleLanguages %}<dt>Subtítulos</dt><dd>{{ c.subtitleLanguages|join:", " }}</dd>{% endif %}
+          <dt>Audio</dt><dd>{{ c.audioLanguages|idiomas }}</dd>
+          {% if c.subtitleLanguages %}<dt>Subtítulos</dt><dd>{{ c.subtitleLanguages|idiomas }}</dd>{% endif %}
           {% if c.directors %}<dt>Dirección</dt><dd>{{ c.directors|join:", " }}</dd>{% endif %}
           {% if c.cast %}<dt>Reparto</dt><dd>{% for a in c.cast %}{{ a.actorName }}{% if a.characterName %} ({{ a.characterName }}){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
           {% if c.topics %}<dt>Temas</dt><dd>{{ c.topics|join:", " }}</dd>{% endif %}
           {% if c.interviewees %}<dt>Entrevistados</dt><dd>{{ c.interviewees|join:", " }}</dd>{% endif %}
-          {% if c.participatingSources %}<dt>Fuentes</dt><dd>{% for f in c.participatingSources %}{{ f.name }} ({{ f.kind }}){% if not forloop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
+          {% if c.participatingSources %}<dt>Fuentes</dt><dd>{% for f in c.participatingSources %}{{ f.name }} ({{ f.kind|es }}){% if not forloop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
         </dl>
       </div>
     </article>

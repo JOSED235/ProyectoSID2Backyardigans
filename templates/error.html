@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% block ancho %}medio{% endblock %}
+{% block contenido %}
+  <header class="encabezado">
+    <span class="antetitulo">Aviso</span>
+    <h1>{{ titulo }}</h1>
+  </header>
+  <div class="avisos" role="alert"><p class="aviso aviso--error">{{ mensaje }}</p></div>
+  <div class="fila">
+    <a class="boton boton--luz" href="{{ volver }}">← Volver</a>
+    {% if request.session.account_id %}<a class="boton" href="{% url 'catalogo_buscar' %}">Ir a la cartelera</a>{% endif %}
+  </div>
+{% endblock %}

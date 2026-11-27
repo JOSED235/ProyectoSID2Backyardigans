@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load espanol %}
 {% block titulo %}Cartelera{% endblock %}
 {% block contenido %}
   <header class="encabezado">
@@ -9,7 +10,7 @@
 
   <form class="filtros" method="get" action="{% url 'catalogo_buscar' %}">
     <label class="campo"><span>Perfil</span>
-      <select name="perfil_id" required>
+      <select name="perfil_id" required onchange="this.form.requestSubmit()">
         <option value="">Seleccione…</option>
         {% for p in perfiles %}
           <option value="{{ p.id }}" {% if params.perfil_id == p.id|stringformat:"s" or not params.perfil_id and request.session.profile_id == p.id %}selected{% endif %}>{{ p.name }} ({{ p.max_age_rating }}+)</option>
@@ -27,9 +28,24 @@
         <option value="DOCUMENTARY" {% if params.type == "DOCUMENTARY" %}selected{% endif %}>Documental</option>
       </select>
     </label>
-    <label class="campo"><span>Género</span><input name="genre" value="{{ params.genre|default:'' }}" placeholder="Drama"></label>
-    <label class="campo"><span>Idioma de audio</span><input name="language" value="{{ params.language|default:'' }}" maxlength="2" placeholder="es"></label>
-    <label class="campo"><span>Año</span><input type="number" name="year" value="{{ params.year|default:'' }}" min="1888"></label>
+    <label class="campo"><span>Género</span>
+      <select name="genre">
+        <option value="">Todos</option>
+        {% for x in opciones.generos %}<option value="{{ x }}" {% if params.genre == x %}selected{% endif %}>{{ x }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="campo"><span>Idioma de audio</span>
+      <select name="language">
+        <option value="">Todos</option>
+        {% for x in opciones.idiomas %}<option value="{{ x }}" {% if params.language == x %}selected{% endif %}>{{ x|idioma }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="campo"><span>Año</span>
+      <select name="year">
+        <option value="">Todos</option>
+        {% for x in opciones.anios %}<option value="{{ x }}" {% if params.year == x|stringformat:"s" %}selected{% endif %}>{{ x }}</option>{% endfor %}
+      </select>
+    </label>
     <label class="campo"><span>Por página</span><input type="number" name="pageSize" value="{{ params.pageSize|default:'20' }}" min="1" max="50"></label>
     <button type="submit" class="boton--luz">Buscar</button>
   </form>
@@ -42,7 +58,7 @@
       {% for c in resultado.items %}
         <article class="afiche afiche--{{ c.type }}">
           <a class="afiche__lamina" href="{% url 'catalogo_contenido' c.contentId %}?perfil_id={{ params.perfil_id }}" aria-label="{{ c.title }}">
-            <span class="afiche__tipo">{% if c.type == 'MOVIE' %}Película{% elif c.type == 'SERIES' %}Serie{% else %}Documental{% endif %}</span>
+            <span class="afiche__tipo">{{ c.type|es }}</span>
             <span class="afiche__titulo">{{ c.title }}</span>
             <span class="afiche__pie"><span>{{ c.releaseYear }}</span><span class="sello">{% if c.ageRating %}{{ c.ageRating }}+{% else %}TP{% endif %}</span></span>
           </a>

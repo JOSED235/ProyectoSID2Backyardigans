@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load espanol %}
 {% block titulo %}Mi lista{% endblock %}
 {% block contenido %}
   <header class="encabezado">
@@ -10,7 +11,7 @@
   {% if perfiles %}
     <form method="get" action="{% url 'mi_lista' %}" class="filtros">
       <label class="campo campo--ancho" for="perfil_id"><span>Perfil</span>
-        <select name="perfil_id" id="perfil_id" onchange="this.form.submit()">
+        <select name="perfil_id" id="perfil_id" onchange="this.form.requestSubmit()">
           {% for p in perfiles %}
             <option value="{{ p.id }}" {% if p.id == perfil_actual.id %}selected{% endif %}>{{ p.name }} (clasificación: {{ p.max_age_rating }}+)</option>
           {% endfor %}
@@ -27,10 +28,10 @@
           <span class="boleta__serie">{% if item.type == 'MOVIE' %}PELÍCULA{% elif item.type == 'SERIES' %}SERIE{% else %}DOCUMENTAL{% endif %}</span>
           <h2>{{ item.title }}</h2>
           <p class="boleta__dato">
-            {% if item.disponible %}Disponible{% else %}<strong>No disponible</strong> · retirado del catálogo{% endif %}
+            {% if not item.disponible %}<strong>No disponible</strong> · retirado del catálogo{% elif not item.permitido %}<strong>No permitido para este perfil</strong> · clasificación {{ item.age_rating }}+{% else %}Disponible{% endif %}
           </p>
           <div class="boleta__talon">
-            {% if item.disponible %}
+            {% if item.disponible and item.permitido %}
               <form method="post" action="{% url 'iniciar_reproduccion' %}" class="en-linea">
                 {% csrf_token %}
                 <input type="hidden" name="perfil_id" value="{{ perfil_actual.id }}">
@@ -61,9 +62,10 @@
         <select name="content_id" id="content_id" required>
           <option value="">Seleccione un contenido…</option>
           {% for c in contenidos_catalogo %}
-            <option value="{{ c.id }}">{{ c.title }} ({{ c.type }}{% if c.status == 'RETIRED' %} - RETIRADO{% endif %})</option>
+            <option value="{{ c.id }}">{{ c.title }} ({{ c.type|es }})</option>
           {% endfor %}
         </select>
+        <small class="ayuda">Solo aparece lo publicado que permite la clasificación de {{ perfil_actual.name }} ({{ perfil_actual.max_age_rating }}+) y que aún no está en la lista.</small>
       </label>
       <button type="submit" class="boton--luz">Agregar</button>
     </form>

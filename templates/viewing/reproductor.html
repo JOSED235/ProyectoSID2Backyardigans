@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load espanol %}
 {% block titulo %}{{ sesion.title }}{% endblock %}
 {% block ancho %}medio{% endblock %}
 {% block contenido %}
@@ -57,11 +58,11 @@
     <h2>Ficha de la sesión</h2>
     <dl class="creditos">
       <dt>Sesión</dt><dd><code>{{ sesion.id }}</code></dd>
-      <dt>Tipo</dt><dd>{{ sesion.contentType }}</dd>
+      <dt>Tipo</dt><dd>{{ sesion.contentType|es }}</dd>
       <dt>Plan al inicio</dt><dd>Plan {{ sesion.planIdAtStart }}</dd>
-      <dt>Tiempo visto</dt><dd>{{ sesion.watchedSeconds }} s <span class="ayuda">(watchedSeconds, sin contar los saltos)</span></dd>
-      <dt>Última posición</dt><dd>{{ sesion.lastPositionSeconds }} s <span class="ayuda">(lastPositionSeconds)</span></dd>
-      <dt>Estado</dt><dd>{{ sesion.state }}</dd>
+      <dt>Tiempo visto</dt><dd>{{ sesion.watchedSeconds }} s <span class="ayuda">(sin contar los saltos)</span></dd>
+      <dt>Última posición</dt><dd>{{ sesion.lastPositionSeconds }} s</dd>
+      <dt>Estado</dt><dd>{{ sesion.state|es }}</dd>
       <dt>Completado</dt><dd>{{ sesion.completed|yesno:"Sí,No" }}</dd>
     </dl>
   </section>

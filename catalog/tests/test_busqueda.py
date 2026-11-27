@@ -54,6 +54,16 @@ class BusquedaTest(unittest.TestCase):
         self.assertEqual(self.titulos(idioma="ES", anio="2025", tipo="DOCUMENTARY"), ["Páramos que respiran"])
         self.assertEqual(self.titulos(idioma="fr"), [])
 
+    def test_opciones_de_los_menus_solo_de_lo_publicado(self):
+        o = self.cat.opciones_filtro(18)
+        self.assertIn("Aventura", o["generos"])
+        self.assertIn("es", o["idiomas"])
+        self.assertEqual(o["anios"], sorted(o["anios"], reverse=True))
+        cero = self.cat.opciones_filtro(0)  # solo "Páramos que respiran"
+        self.assertEqual(cero["anios"], [2025])
+        for opcion in cero["generos"]:
+            self.assertTrue(self.titulos(max_age_rating=0, genero=opcion))
+
     def test_filtros_invalidos(self):
         for kw in ({"tipo": "SHORT"}, {"idioma": "esp"}, {"anio": "dos mil"}, {"q": "x" * 101}):
             with self.assertRaises(ParametroInvalido, msg=kw):

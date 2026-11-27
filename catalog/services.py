@@ -211,6 +211,18 @@ class Catalogo:
             "totalPages": math.ceil(total / page_size) if total else 0,
         }
 
+    @_con_base
+    def opciones_filtro(self, max_age_rating=None):
+        """Géneros, idiomas de audio y años que existen en lo publicado, para los menús de búsqueda."""
+        filtro = {"status": "PUBLISHED"}
+        if max_age_rating is not None:
+            filtro["ageRating"] = {"$lte": max_age_rating}
+        return {
+            "generos": sorted(self.coleccion.distinct("genres", filtro), key=normalizar_texto),
+            "idiomas": sorted(self.coleccion.distinct("audioLanguages", filtro)),
+            "anios": sorted(self.coleccion.distinct("releaseYear", filtro), reverse=True),
+        }
+
     def _disponible(self, content_id, max_age_rating):
         doc = self.coleccion.find_one({"_id": str(content_id), "status": "PUBLISHED",
                                        "ageRating": {"$lte": max_age_rating}})

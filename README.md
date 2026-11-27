@@ -216,7 +216,8 @@ Pantallas y API (las de administración exigen `admin_id` en la sesión, que gua
 | `/catalogo/buscar/?perfil_id=&q=&type=&genre=&language=&year=&page=&pageSize=` | Búsqueda por prefijo de título con filtros y paginación (RF-BUS01 a 04). `?formato=json` devuelve `{items, page, pageSize, totalItems, totalPages}` |
 | `/catalogo/contenido/<contentId>/?perfil_id=` | Detalle; en series, temporadas y episodios con botón Reproducir (RF-BUS05) |
 | `/catalogo/series/<contentId>/?perfil_id=` | RF-BUS05 en JSON; 404 si no es una serie disponible |
-| `/catalogo/admin/` | Lista, registrar (JSON en un formulario), editar, agregar atributo, publicar y retirar (RF-CAT01 a 09) |
+| `/catalogo/admin/` | Lista con publicar y retirar (pide confirmación) (RF-CAT01 a 09) |
+| `/catalogo/admin/nuevo/` y `/catalogo/admin/contenidos/<id>/editar/` | Registrar y editar con un formulario por campos que marca cada uno como obligatorio u opcional; series con temporadas y episodios; atributos adicionales (RF-CAT01 a 09) |
 | `POST /catalogo/admin/contenidos/`, `.../<id>/`, `.../<id>/publicar/`, `.../<id>/retirar/`, `.../<id>/atributo/` | Las mismas acciones con cuerpo JSON. Errores 400 `{errors: [{field, reason}]}`, 404, 409 y 503 |
 
 **Para Samuel (visualización):** `from catalog.services import catalogo_por_defecto` y luego `get_playable(content_id, episode_id=None)` (tipo, estado, clasificación, duración en segundos y datos del episodio, o `None`) y `get_summaries(ids)` (resúmenes con estado en una sola consulta). `catalog.seed` carga los mismos 4 contenidos de `scripts/semilla_mongo.py` con los mismos ids, títulos, estados y clasificaciones. "La ruta del café" ahora tiene dos temporadas y se agregan "Selva adentro" (serie 16+) y "Páramos que respiran" (documental). La búsqueda se integró con la reproducción y Mi lista desde la página de detalle, sin cambiar `viewing/`.
@@ -353,3 +354,14 @@ Cada uno agrega aquí lo que va terminando.
 - La cartelera muestra afiches tipográficos con el color del tipo de contenido (no usa `coverUrl`, que son direcciones de ejemplo). Probado en escritorio y a 390 px.
 - El inicio del administrador ahora enlaza la administración del catálogo. Al desactivar el perfil seleccionado también se borra `profile_name` de la sesión.
 - `prueba_suscripciones.py` lee los mensajes y los planes con el marcado nuevo. Todas las pruebas pasan con la base recién cargada.
+
+**27/11/2026 - Jose David: ajustes de interfaz pedidos en la revisión**
+
+- Todo en español: tipos, estados, idiomas y nombres de campo en los errores se traducen al mostrarlos (`catalog/etiquetas.py`, filtros `es`, `idioma` e `idiomas` en `catalog/templatetags/espanol.py`). En la base siguen los códigos en inglés del modelo.
+- Ubicación y carga: migas de pan en las pantallas de administración, menú marcado también en registrar y editar, y en todo formulario el botón pasa a "Procesando…" o "Buscando…" con un indicador y no admite doble envío (script en `base.html`). Retirar pide confirmación.
+- La búsqueda usa menús desplegables de género, idioma de audio y año con los valores que existen en lo publicado para la clasificación del perfil (`Catalogo.opciones_filtro`).
+- Los avisos de registrar, editar, publicar y retirar muestran solo el título (por ejemplo, «El páramo infinito» se publicó.). La lista ya no muestra el identificador.
+- Registrar y editar contenido ya no piden JSON: formulario por campos, con obligatorio u opcional en cada uno, que conserva lo escrito si hay errores. La API JSON no cambió.
+- Mi lista respeta la clasificación del perfil: el selector solo ofrece lo publicado y permitido, y el servidor rechaza agregar algo por encima de la clasificación (403, `CLASIFICACION_NO_PERMITIDA`). Lo guardado antes de esta regla se muestra como "No permitido para este perfil" y sin botón de reproducir.
+- Los errores de las pantallas (reproducir no permitido, duplicados, perfil ajeno, acceso de un cliente a administración) se muestran en una página con el mismo código HTTP y un botón para volver (`templates/error.html`), en vez de JSON o texto plano. Las respuestas JSON de la API no cambian.
+- Pruebas por HTTP: `scripts/prueba_formulario_catalogo.py` y `scripts/prueba_pantallas.py` (recorrido de visitante, cliente y administrador). Se corren con `docker compose exec -T web sh -c "python manage.py shell < scripts/<nombre>.py"`. Todas las pruebas pasan con la base recién cargada.

@@ -210,7 +210,7 @@ assert r_html.status_code == 200
 html_text = r_html.content.decode('utf-8')
 assert "El páramo infinito" in html_text
 assert "REPRODUCIENDO" in html_text
-assert "watchedSeconds" in html_text
+assert "Tiempo visto" in html_text
 print("✔ 12. Interfaz HTML del reproductor renderizada correctamente con estado y controles.")
 
 # Limpieza final específica de las sesiones y el progreso creados en esta prueba

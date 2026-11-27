@@ -1,7 +1,7 @@
 import csv
 from datetime import date
 
-from django.http import HttpResponse, HttpResponseForbidden
+from django.http import HttpResponse
 from django.shortcuts import render
 
 from .services import formatear_minutos, reporte_consumo
@@ -9,7 +9,7 @@ from .services import formatear_minutos, reporte_consumo
 
 def informe_consumo_view(request):
     if not request.session.get('admin_id'):
-        return HttpResponseForbidden('Solo para administradores.')
+        return render(request, 'error.html', {'titulo': 'Acceso solo para administradores', 'mensaje': 'Esta página es solo para administradores. Entre con una cuenta de administración.', 'volver': '/'}, status=403)
 
     desde_txt = request.GET.get('desde', '')
     hasta_txt = request.GET.get('hasta', '')

@@ -24,7 +24,7 @@
             <li><a href="{% url 'perfiles' %}" {% if actual == 'perfiles' or actual == 'perfil_editar' %}aria-current="page"{% endif %}>Perfiles</a></li>
             <li><a href="{% url 'planes' %}" {% if actual == 'planes' %}aria-current="page"{% endif %}>Planes</a></li>
           {% elif request.session.admin_id %}
-            <li><a href="{% url 'catalogo_admin' %}" {% if actual == 'catalogo_admin' %}aria-current="page"{% endif %}>Catálogo</a></li>
+            <li><a href="{% url 'catalogo_admin' %}" {% if actual == 'catalogo_admin' or actual == 'catalogo_admin_nuevo' or actual == 'catalogo_admin_editar' %}aria-current="page"{% endif %}>Catálogo</a></li>
             <li><a href="{% url 'informe_ingresos' %}" {% if actual == 'informe_ingresos' %}aria-current="page"{% endif %}>Ingresos</a></li>
             <li><a href="{% url 'informe_consumo' %}" {% if actual == 'informe_consumo' %}aria-current="page"{% endif %}>Consumo</a></li>
           {% else %}
@@ -66,5 +66,24 @@
   </main>
 
   <footer class="pie">CineConecta · función simulada para SID2. Ninguna boleta se cobra de verdad.</footer>
+  <p id="estado-carga" class="visualmente-oculto" role="status" aria-live="polite"></p>
+  <script>
+    // Mientras el servidor responde: botón con "Procesando…", sin doble envío; confirma acciones sin vuelta atrás.
+    document.addEventListener('submit', function (ev) {
+      var form = ev.target;
+      if (form.dataset.confirmar && !window.confirm(form.dataset.confirmar)) { ev.preventDefault(); return; }
+      if (form.dataset.enviando) { ev.preventDefault(); return; }
+      form.dataset.enviando = '1';
+      var texto = form.method.toLowerCase() === 'get' ? 'Buscando…' : 'Procesando…';
+      var boton = ev.submitter || form.querySelector('button[type="submit"], button:not([type])');
+      if (boton) { boton.dataset.texto = boton.textContent; boton.textContent = texto; boton.classList.add('cargando'); boton.setAttribute('aria-busy', 'true'); }
+      document.getElementById('estado-carga').textContent = texto;
+    });
+    // Al volver con el botón Atrás el navegador restaura la página tal cual: se deshace el estado de carga.
+    window.addEventListener('pageshow', function () {
+      document.querySelectorAll('form[data-enviando]').forEach(function (f) { delete f.dataset.enviando; });
+      document.querySelectorAll('button.cargando').forEach(function (b) { b.textContent = b.dataset.texto; b.classList.remove('cargando'); b.removeAttribute('aria-busy'); });
+    });
+  </script>
 </body>
 </html>

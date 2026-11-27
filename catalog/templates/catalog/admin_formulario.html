@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% load espanol %}
+{% block titulo %}{% if elegir_tipo %}Registrar contenido{% elif c.title and c.status %}Editar {{ c.title }}{% else %}Registrar {{ tipo|es|lower }}{% endif %}{% endblock %}
+{% block ancho %}medio{% endblock %}
+{% block contenido %}
+  <nav class="migas" aria-label="Ubicación">
+    <a href="{% url 'catalogo_admin' %}">Catálogo</a> ›
+    {% if c.status %}<span aria-current="page">Editar «{{ c.title }}»</span>{% else %}<span aria-current="page">Registrar contenido</span>{% endif %}
+  </nav>
+
+  {% if elegir_tipo %}
+    <header class="encabezado">
+      <span class="antetitulo">Registrar contenido · paso 1 de 2</span>
+      <h1>¿Qué tipo de contenido es?</h1>
+      <p>Cada tipo pide campos distintos. El tipo no se puede cambiar después.</p>
+    </header>
+    <div class="fila">
+      {% for t in tipos %}<a class="boton boton--luz" href="?tipo={{ t }}">{{ t|es }}</a>{% endfor %}
+    </div>
+  {% else %}
+    <header class="encabezado">
+      {% if c.status %}
+        <span class="antetitulo">{{ tipo|es }} · {{ c.status|es }}</span>
+        <h1>Editar «{{ c.title }}»</h1>
+      {% else %}
+        <span class="antetitulo">Registrar contenido · paso 2 de 2</span>
+        <h1>Nueva {% if tipo == 'MOVIE' %}película{% elif tipo == 'SERIES' %}serie{% else %}documental{% endif %}</h1>
+      {% endif %}
+      <p>Los campos con la marca <em class="marca-campo marca-campo--obligatorio">obligatorio</em> deben llenarse; los marcados <em class="marca-campo">opcional</em> pueden quedar vacíos.{% if not c.status %} Se guardará como borrador.{% endif %}</p>
+    </header>
+
+    {% if errores %}
+      <div class="avisos" role="alert">
+        <div class="aviso aviso--error">No se guardó. Corrija lo siguiente:
+          <ul>{% for e in errores %}<li>{{ e }}</li>{% endfor %}</ul>
+        </div>
+      </div>
+    {% endif %}
+
+    <form method="post" class="formulario-contenido">
+      {% csrf_token %}
+      <input type="hidden" name="type" value="{{ tipo }}">
+
+      <fieldset>
+        <legend>Datos generales</legend>
+        <label class="campo"><span>Título <em class="marca-campo marca-campo--obligatorio">obligatorio</em></span>
+          <input name="title" value="{{ c.title|default:'' }}" maxlength="200" required></label>
+        <label class="campo"><span>Sinopsis <em class="marca-campo marca-campo--obligatorio">obligatorio</em></span>
+          <textarea name="synopsis" rows="4" maxlength="2000" class="texto-normal" required>{{ c.synopsis|default:'' }}</textarea></label>
+        <div class="rejilla-campos">
+          <label class="campo"><span>Año de estreno <em class="marca-campo marca-campo--obligatorio">obligatorio</em></span>
+            <input type="number" name="releaseYear" value="{{ c.releaseYear|default:'' }}" min="1888" max="{{ anio_maximo }}" required></label>
+          <label class="campo"><span>Clasificación <em class="marca-campo marca-campo--obligatorio">obligatorio</em></span>
+            <select name="ageRating" required>
+              <option value="">Seleccione…</option>
+              {% for n in clasificaciones %}
+                <option value="{{ n }}" {% if c.ageRating|stringformat:"s" == n|stringformat:"s" %}selected{% endif %}>{% if n %}{{ n }}+{% else %}Todo público{% endif %}</option>
+              {% endfor %}
+            </select></label>
+          {% if tipo != "SERIES" %}
+            <label class="campo"><span>Duración en minutos <em class="marca-campo marca-campo--obligatorio">obligatorio</em></span>
+              <input type="number" name="durationMinutes" value="{{ c.durationMinutes|default:'' }}" min="1" required></label>
+          {% endif %}
+        </div>
+        <label class="campo"><span>Géneros <em class="marca-campo marca-campo--obligatorio">obligatorio</em></span>
+          <input name="genres" value="{{ c.genres|join:', ' }}" placeholder="Drama, Aventura" required>
+          <small class="ayuda">Separe varios con comas.</small></label>
+        <label class="campo"><span>Países de producción <em class="marca-campo marca-campo--obligatorio">obligatorio</em></span>
+          <input name="productionCountries" value="{{ c.productionCountries|join:', ' }}" placeholder="CO, MX" required>
+          <small class="ayuda">Código de dos letras de cada país (CO es Colombia, MX es México), separados con comas.</small></label>
+        <label class="campo"><span>Dirección de la portada (URL) <em class="marca-campo marca-campo--obligatorio">obligatorio</em></span>
+          <input type="url" name="coverUrl" value="{{ c.coverUrl|default:'' }}" placeholder="https://…" pattern="https://.*" required>
+          <small class="ayuda">Debe empezar por https://</small></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Idiomas</legend>
+        <p class="campo"><span>Audio <em class="marca-campo marca-campo--obligatorio">obligatorio, al menos uno</em></span></p>
+        <div class="casillas">
+          {% for codigo, nombre in idiomas.items %}
+            <label><input type="checkbox" name="audioLanguages" value="{{ codigo }}" {% if codigo in c.audioLanguages %}checked{% endif %}> {{ nombre }}</label>
+          {% endfor %}
+        </div>
+        <p class="campo"><span>Subtítulos <em class="marca-campo">opcional</em></span></p>
+        <div class="casillas">
+          {% for codigo, nombre in idiomas.items %}
+            <label><input type="checkbox" name="subtitleLanguages" value="{{ codigo }}" {% if codigo in c.subtitleLanguages %}checked{% endif %}> {{ nombre }}</label>
+          {% endfor %}
+        </div>
+      </fieldset>
+
+      {% if tipo != "SERIES" %}
+        <fieldset>
+          <legend>Créditos</legend>
+          <label class="campo"><span>Dirección <em class="marca-campo marca-campo--obligatorio">obligatorio</em></span>
+            <input name="directors" value="{{ c.directors|join:', ' }}" placeholder="Nombre Apellido" required>
+            <small class="ayuda">Separe varios nombres con comas.</small></label>
+
+          {% if tipo == "MOVIE" %}
+            <p class="campo"><span>Reparto <em class="marca-campo">opcional</em></span></p>
+            <p class="ayuda">Deje en blanco las filas que no use. Para quitar a alguien, borre su nombre.</p>
+            {% for a in cast %}
+              <div class="rejilla-campos">
+                <label class="campo"><span>Actor o actriz</span><input name="cast_actor" value="{{ a.actorName|default:'' }}"></label>
+                <label class="campo"><span>Personaje <em class="marca-campo">opcional</em></span><input name="cast_personaje" value="{{ a.characterName|default:'' }}"></label>
+              </div>
+            {% endfor %}
+          {% else %}
+            <label class="campo"><span>Temas <em class="marca-campo marca-campo--obligatorio">obligatorio</em></span>
+              <input name="topics" value="{{ c.topics|join:', ' }}" placeholder="Medio ambiente, Agua" required>
+              <small class="ayuda">Separe varios con comas.</small></label>
+            <label class="campo"><span>Entrevistados <em class="marca-campo">opcional</em></span>
+              <input name="interviewees" value="{{ c.interviewees|join:', ' }}">
+              <small class="ayuda">Separe varios nombres con comas.</small></label>
+            <p class="campo"><span>Fuentes participantes <em class="marca-campo">opcional</em></span></p>
+            {% for f in fuentes %}
+              <div class="rejilla-campos">
+                <label class="campo"><span>Nombre</span><input name="fuente_nombre" value="{{ f.name|default:'' }}"></label>
+                <label class="campo"><span>Tipo</span>
+                  <select name="fuente_tipo">
+                    {% for k in tipos_fuente %}<option value="{{ k }}" {% if f.kind == k %}selected{% endif %}>{{ k|es }}</option>{% endfor %}
+                  </select></label>
+              </div>
+            {% endfor %}
+          {% endif %}
+        </fieldset>
+      {% else %}
+        <fieldset>
+          <legend>Temporadas y episodios</legend>
+          <p class="ayuda">Para publicar una serie necesita al menos un episodio. La última temporada y el último episodio de cada una están vacíos para agregar nuevos; si no los usa, déjelos en blanco.</p>
+          {% for t in c.seasons %}
+            <fieldset class="temporada-form">
+              <legend>{% if t.seasonNumber %}Temporada {{ t.seasonNumber }}{% else %}Temporada nueva{% endif %}</legend>
+              <div class="rejilla-campos">
+                <label class="campo"><span>Número de temporada <em class="marca-campo marca-campo--obligatorio">obligatorio</em></span>
+                  <input type="number" name="t{{ forloop.counter0 }}_numero" value="{{ t.seasonNumber|default:'' }}" min="1"></label>
+                <label class="campo"><span>Descripción <em class="marca-campo">opcional</em></span>
+                  <input name="t{{ forloop.counter0 }}_descripcion" value="{{ t.description|default:'' }}"></label>
+              </div>
+              {% if t.seasonNumber %}<label class="quitar"><input type="checkbox" name="t{{ forloop.counter0 }}_quitar"> Quitar esta temporada completa</label>{% endif %}
+              {% for e in t.episodes %}
+                <div class="episodio-form">
+                  <p class="etiqueta">{% if e.title %}Episodio {{ e.episodeNumber }}{% else %}Episodio nuevo{% endif %}</p>
+                  {% if e.episodeId %}<input type="hidden" name="t{{ forloop.parentloop.counter0 }}e{{ forloop.counter0 }}_id" value="{{ e.episodeId }}">{% endif %}
+                  <div class="rejilla-campos">
+                    <label class="campo"><span>Número <em class="marca-campo marca-campo--obligatorio">obligatorio</em></span>
+                      <input type="number" name="t{{ forloop.parentloop.counter0 }}e{{ forloop.counter0 }}_numero" value="{{ e.episodeNumber|default:'' }}" min="1"></label>
+                    <label class="campo"><span>Título <em class="marca-campo marca-campo--obligatorio">obligatorio</em></span>
+                      <input name="t{{ forloop.parentloop.counter0 }}e{{ forloop.counter0 }}_titulo" value="{{ e.title|default:'' }}"></label>
+                    <label class="campo"><span>Duración en minutos <em class="marca-campo marca-campo--obligatorio">obligatorio</em></span>
+                      <input type="number" name="t{{ forloop.parentloop.counter0 }}e{{ forloop.counter0 }}_duracion" value="{{ e.durationMinutes|default:'' }}" min="1"></label>
+                  </div>
+                  <label class="campo"><span>Sinopsis <em class="marca-campo">opcional</em></span>
+                    <input name="t{{ forloop.parentloop.counter0 }}e{{ forloop.counter0 }}_sinopsis" value="{{ e.synopsis|default:'' }}"></label>
+                  {% if e.episodeId %}<label class="quitar"><input type="checkbox" name="t{{ forloop.parentloop.counter0 }}e{{ forloop.counter0 }}_quitar"> Quitar este episodio</label>{% endif %}
+                </div>
+              {% endfor %}
+            </fieldset>
+          {% endfor %}
+        </fieldset>
+      {% endif %}
+
+      <div class="fila">
+        <button type="submit" class="boton--luz">{% if c.status %}Guardar cambios{% else %}Registrar como borrador{% endif %}</button>
+        <a class="boton" href="{% url 'catalogo_admin' %}">Cancelar</a>
+      </div>
+    </form>
+
+    {% if c.status %}
+      <section class="panel separado">
+        <h2>Atributos adicionales <em class="marca-campo">opcional</em></h2>
+        <p class="ayuda">Datos propios de este contenido que no tienen campo en el formulario (por ejemplo, premios). Solo cambia este contenido. Para modificar uno existente, agréguelo de nuevo con el mismo nombre.</p>
+        {% if extra %}
+          <dl class="creditos">{% for k, v in extra.items %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}</dl>
+        {% endif %}
+        <form method="post" action="{% url 'catalogo_admin_atributo' content_id %}" class="rejilla-campos">
+          {% csrf_token %}
+          <label class="campo"><span>Nombre</span><input name="attributeName" pattern="[A-Za-z][A-Za-z0-9_]{0,63}" placeholder="premios" required>
+            <small class="ayuda">Sin espacios ni tildes; empieza con letra.</small></label>
+          <label class="campo"><span>Valor</span><input name="attributeValue" placeholder="India Catalina 2025" required></label>
+          <div><button type="submit">Agregar atributo</button></div>
+        </form>
+      </section>
+    {% endif %}
+  {% endif %}
+{% endblock %}

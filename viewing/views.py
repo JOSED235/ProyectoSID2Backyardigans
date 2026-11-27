@@ -9,6 +9,7 @@ from pymongo.errors import PyMongoError
 from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 
 from cineconecta.mongo import db
 from . import services
@@ -25,6 +26,15 @@ def _es_json(request):
 
 
 
+def _error_pantalla(request, mensaje, status, titulo='No se pudo completar la acción'):
+    """Página de error legible (no JSON ni texto plano) con el mismo código HTTP y un enlace para volver."""
+    volver = request.META.get('HTTP_REFERER')
+    if not url_has_allowed_host_and_scheme(volver, allowed_hosts={request.get_host()}):
+        volver = reverse('mi_lista')
+    return render(request, 'error.html', {'titulo': titulo, 'mensaje': mensaje, 'volver': volver},
+                  status=status)
+
+
 def manejar_fallos_bd(vista):
     @wraps(vista)
     def protegida(request, *args, **kwargs):
@@ -35,7 +45,7 @@ def manejar_fallos_bd(vista):
             mensaje = "El servicio no está disponible temporalmente. Inténtelo más tarde."
             if _es_json(request):
                 return JsonResponse({'error': mensaje}, status=503)
-            return HttpResponse(mensaje, status=503)
+            return _error_pantalla(request, mensaje, 503, 'Servicio no disponible')
 
     return protegida
 
@@ -73,9 +83,9 @@ def mi_lista_view(request):
     try:
         items = services.obtener_mi_lista(perfil_id, account_id)
     except services.ReferenciaInvalida as e:
-        return HttpResponse(str(e), status=422)
+        return _error_pantalla(request, str(e), 422)
     except services.PerfilNoAutorizado as e:
-        return HttpResponseForbidden(str(e))
+        return _error_pantalla(request, str(e), 403)
 
     if _es_json(request):
         return JsonResponse({
@@ -100,7 +110,11 @@ def mi_lista_view(request):
             'status': c.get('status', 'UNKNOWN'),
             'type': c.get('type', ''),
         }
-        for c in db.contents.find({}, {'_id': 1, 'title': 1, 'status': 1, 'type': 1})
+        for c in db.contents.find(
+            {'status': 'PUBLISHED', 'ageRating': {'$lte': perfil_actual['max_age_rating']},
+             '_id': {'$nin': [it['content_id'] for it in items]}},
+            {'_id': 1, 'title': 1, 'status': 1, 'type': 1},
+        ).sort('titleSearch', 1)
     ]
 
     return render(request, 'viewing/mi_lista.html', {
@@ -131,7 +145,7 @@ def agregar_mi_lista_view(request):
     except (TypeError, ValueError):
         if _es_json(request):
             return JsonResponse({'error': 'ID de perfil inválido.'}, status=422)
-        return HttpResponse('ID de perfil inválido.', status=422)
+        return _error_pantalla(request, 'Seleccione un perfil válido.', 422)
 
     try:
         services.agregar_a_mi_lista(perfil_id, content_id, account_id)
@@ -141,15 +155,19 @@ def agregar_mi_lista_view(request):
     except services.ReferenciaInvalida as e:
         if _es_json(request):
             return JsonResponse({'error': str(e)}, status=422)
-        return HttpResponse(str(e), status=422)
+        return _error_pantalla(request, str(e), 422)
+    except services.AutorizacionDenegada as e:
+        if _es_json(request):
+            return JsonResponse({'error': e.detalle, 'motivo': e.motivo}, status=403)
+        return _error_pantalla(request, e.detalle, 403, 'No se agregó a Mi lista')
     except services.ContenidoDuplicado as e:
         if _es_json(request):
             return JsonResponse({'error': str(e)}, status=409)
-        return HttpResponse(str(e), status=409)
+        return _error_pantalla(request, str(e), 409)
     except services.PerfilNoAutorizado as e:
         if _es_json(request):
             return JsonResponse({'error': str(e)}, status=403)
-        return HttpResponseForbidden(str(e))
+        return _error_pantalla(request, str(e), 403)
 
     return redirect(f"{reverse('mi_lista')}?perfil_id={perfil_id}")
 
@@ -174,7 +192,7 @@ def retirar_mi_lista_view(request):
     except (TypeError, ValueError):
         if _es_json(request):
             return JsonResponse({'error': 'ID de perfil inválido.'}, status=422)
-        return HttpResponse('ID de perfil inválido.', status=422)
+        return _error_pantalla(request, 'Seleccione un perfil válido.', 422)
 
     try:
         services.retirar_de_mi_lista(perfil_id, content_id, account_id)
@@ -184,11 +202,11 @@ def retirar_mi_lista_view(request):
     except services.ReferenciaInvalida as e:
         if _es_json(request):
             return JsonResponse({'error': str(e)}, status=422)
-        return HttpResponse(str(e), status=422)
+        return _error_pantalla(request, str(e), 422)
     except services.PerfilNoAutorizado as e:
         if _es_json(request):
             return JsonResponse({'error': str(e)}, status=403)
-        return HttpResponseForbidden(str(e))
+        return _error_pantalla(request, str(e), 403)
 
     return redirect(f"{reverse('mi_lista')}?perfil_id={perfil_id}")
 
@@ -228,7 +246,7 @@ def autorizar_reproduccion_view(request):
         if _es_json(request):
             return JsonResponse({'error': str(e)}, status=409)
         messages.error(request, str(e))
-        return HttpResponse(str(e), status=409)
+        return _error_pantalla(request, str(e), 409)
     except services.SerieSinEpisodio as e:
         return JsonResponse({'error': str(e)}, status=400)
     except services.ReferenciaInvalida as e:
@@ -259,7 +277,9 @@ def iniciar_reproduccion_view(request):
     try:
         perfil_id = int(perfil_id_raw)
     except (TypeError, ValueError):
-        return JsonResponse({'error': 'ID de perfil inválido o no especificado.'}, status=422)
+        if _es_json(request):
+            return JsonResponse({'error': 'ID de perfil inválido o no especificado.'}, status=422)
+        return _error_pantalla(request, 'Seleccione un perfil antes de reproducir.', 422, 'No se pudo reproducir')
 
     try:
         sesion = services.iniciar_sesion_reproduccion(account_id, perfil_id, content_id, episode_id)
@@ -275,22 +295,16 @@ def iniciar_reproduccion_view(request):
             }, status=201)
         return redirect('reproductor', session_id=sesion['_id'])
     except services.AutorizacionDenegada as e:
-        return JsonResponse({
-            'autorizado': False,
-            'motivo': e.motivo,
-            'detalle': e.detalle,
-        }, status=403)
-    except services.ContenidoRetirado as e:
         if _es_json(request):
-            return JsonResponse({'error': str(e)}, status=409)
-        messages.error(request, str(e))
-        return HttpResponse(str(e), status=409)
-    except services.SerieSinEpisodio as e:
-        return JsonResponse({'error': str(e)}, status=400)
-    except services.ReferenciaInvalida as e:
-        return JsonResponse({'error': str(e)}, status=422)
-    except services.PerfilNoAutorizado as e:
-        return JsonResponse({'error': str(e)}, status=403)
+            return JsonResponse({'autorizado': False, 'motivo': e.motivo, 'detalle': e.detalle}, status=403)
+        return _error_pantalla(request, e.detalle, 403, 'No se pudo reproducir')
+    except (services.ContenidoRetirado, services.SerieSinEpisodio, services.ReferenciaInvalida,
+            services.PerfilNoAutorizado) as e:
+        status = {services.ContenidoRetirado: 409, services.SerieSinEpisodio: 400,
+                  services.ReferenciaInvalida: 422, services.PerfilNoAutorizado: 403}[type(e)]
+        if _es_json(request):
+            return JsonResponse({'error': str(e)}, status=status)
+        return _error_pantalla(request, str(e), status, 'No se pudo reproducir')
 
 
 @manejar_fallos_bd
@@ -303,9 +317,9 @@ def reproductor_view(request, session_id):
     try:
         sesion = services.obtener_sesion(session_id, account_id)
     except services.ReferenciaInvalida as e:
-        return HttpResponse(str(e), status=422)
+        return _error_pantalla(request, str(e), 422)
     except services.PerfilNoAutorizado as e:
-        return HttpResponseForbidden(str(e))
+        return _error_pantalla(request, str(e), 403)
 
     porcentaje = 0
     if sesion.get('durationSeconds', 0) > 0:
@@ -340,7 +354,10 @@ def control_reproduccion_view(request):
         )
         if _es_json(request):
             return JsonResponse(res, status=200)
-        messages.success(request, f"Control {control} aplicado.")
+        messages.success(request, {
+            'START': 'Reproducción reanudada.', 'PAUSE': 'Reproducción en pausa.',
+            'SEEK': f'Se saltó al segundo {seek_seconds}.', 'END': 'Reproducción finalizada.',
+        }.get(control.upper(), 'Control aplicado.'))
         return redirect('reproductor', session_id=session_id)
     except services.TransicionInvalida as e:
         if _es_json(request):
@@ -350,11 +367,11 @@ def control_reproduccion_view(request):
     except services.ReferenciaInvalida as e:
         if _es_json(request):
             return JsonResponse({'error': str(e)}, status=422)
-        return HttpResponse(str(e), status=422)
+        return _error_pantalla(request, str(e), 422)
     except services.PerfilNoAutorizado as e:
         if _es_json(request):
             return JsonResponse({'error': str(e)}, status=403)
-        return HttpResponseForbidden(str(e))
+        return _error_pantalla(request, str(e), 403)
 
 
 @manejar_fallos_bd
@@ -391,9 +408,9 @@ def continuar_viendo_view(request):
     try:
         items = services.obtener_continuar_viendo(perfil_id, account_id)
     except services.ReferenciaInvalida as e:
-        return JsonResponse({'error': str(e)}, status=422) if _es_json(request) else HttpResponse(str(e), status=422)
+        return JsonResponse({'error': str(e)}, status=422) if _es_json(request) else _error_pantalla(request, str(e), 422)
     except services.PerfilNoAutorizado as e:
-        return JsonResponse({'error': str(e)}, status=403) if _es_json(request) else HttpResponseForbidden(str(e))
+        return JsonResponse({'error': str(e)}, status=403) if _es_json(request) else _error_pantalla(request, str(e), 403)
 
     if _es_json(request):
         return JsonResponse({

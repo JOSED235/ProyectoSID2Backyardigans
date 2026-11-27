@@ -2,7 +2,7 @@ import csv
 from datetime import date
 
 from django.contrib import messages
-from django.http import HttpResponse, HttpResponseForbidden
+from django.http import HttpResponse
 from django.shortcuts import redirect, render
 
 from . import services
@@ -40,7 +40,7 @@ def informe_ingresos_view(request):
     """Ingresos por plan (RF-ADM03) con filtro de fechas y exportación a CSV (RF-ADM05)."""
     # Autorización en el servidor (RNF02). admin_id lo guarda el login de administradores.
     if not request.session.get('admin_id'):
-        return HttpResponseForbidden('Solo para administradores.')
+        return render(request, 'error.html', {'titulo': 'Acceso solo para administradores', 'mensaje': 'Esta página es solo para administradores. Entre con una cuenta de administración.', 'volver': '/'}, status=403)
 
     desde_txt = request.GET.get('desde', '')
     hasta_txt = request.GET.get('hasta', '')

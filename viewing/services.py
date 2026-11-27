@@ -115,8 +115,15 @@ def agregar_a_mi_lista(profile_id, content_id, account_id=None):
     """
     asegurar_indices()
     # RNF06: Validar en PostgreSQL y en MongoDB antes de escribir
-    verificar_perfil(profile_id, account_id)
-    verificar_contenido(content_id)
+    perfil = verificar_perfil(profile_id, account_id)
+    contenido = verificar_contenido(content_id)
+    # Un perfil no guarda lo que su clasificación no le deja ver (misma regla que RF-VIS03).
+    if contenido.get("ageRating", 0) > perfil["max_age_rating"]:
+        raise AutorizacionDenegada(
+            "CLASIFICACION_NO_PERMITIDA",
+            f"«{contenido.get('title')}» es para mayores de {contenido.get('ageRating')} años y el perfil "
+            f"'{perfil['name']}' solo permite hasta {perfil['max_age_rating']}+.",
+        )
 
     # RF-VIS01: Comprobar duplicado
     if db.my_list.find_one({"profileId": profile_id, "contentId": str(content_id)}):
@@ -147,7 +154,7 @@ def obtener_mi_lista(profile_id, account_id=None):
     Los contenidos con status RETIRED o no publicados se distinguen como disponible=False.
     """
     asegurar_indices()
-    verificar_perfil(profile_id, account_id)
+    perfil = verificar_perfil(profile_id, account_id)
 
     pipeline = [
         {"$match": {"profileId": int(profile_id)}},
@@ -172,11 +179,13 @@ def obtener_mi_lista(profile_id, account_id=None):
             status = content_info.get("status", "UNKNOWN")
             cover_url = content_info.get("coverUrl", "")
             content_type = content_info.get("type", "")
+            age_rating = content_info.get("ageRating", 0)
         else:
             title = "Contenido no disponible"
             status = "RETIRED"
             cover_url = ""
             content_type = ""
+            age_rating = 0
 
         disponible = (status == "PUBLISHED")
 
@@ -188,6 +197,9 @@ def obtener_mi_lista(profile_id, account_id=None):
             "status": status,
             "cover_url": cover_url,
             "type": content_type,
+            "age_rating": age_rating,
+            # Guardado antes de esta regla o con la clasificación cambiada después: se muestra, no se reproduce.
+            "permitido": age_rating <= perfil["max_age_rating"],
         })
 
     return items
@@ -461,13 +473,13 @@ def procesar_control_reproduccion(account_id, session_id, control, seek_seconds=
         sesion["lastPositionSeconds"] = sesion.get("lastPositionSeconds", 0) + segundos_reproducidos
     elif control_up == "SEEK":
         if seek_seconds is None:
-            raise TransicionInvalida("El control SEEK requiere el parámetro seekSeconds.")
+            raise TransicionInvalida("Indique el segundo al que quiere saltar.")
         try:
             seek_val = int(seek_seconds)
         except (TypeError, ValueError):
-            raise TransicionInvalida("seekSeconds debe ser un número entero mayor a 0.")
+            raise TransicionInvalida("El segundo al que quiere saltar debe ser un número entero mayor que 0.")
         if seek_val <= 0:
-            raise TransicionInvalida("seekSeconds debe ser mayor a 0.")
+            raise TransicionInvalida("El segundo al que quiere saltar debe ser mayor que 0.")
         if seek_val > duracion:
             seek_val = duracion
 

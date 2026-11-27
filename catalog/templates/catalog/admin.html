@@ -1,46 +1,24 @@
 {% extends "base.html" %}
+{% load espanol %}
 {% block titulo %}Administrar catálogo{% endblock %}
 {% block contenido %}
   <header class="encabezado">
-    <span class="antetitulo">Cabina de proyección</span>
+    <span class="antetitulo">Administración › Catálogo</span>
     <h1>Catálogo</h1>
-    <p>Lo nuevo entra en borrador. El servidor genera los identificadores; retirar nunca borra el documento.</p>
+    <p>Lo nuevo entra como borrador y solo lo ven los clientes cuando se publica. Retirar no borra el contenido.</p>
   </header>
 
-  <section class="panel">
-    <details>
-      <summary>Registrar contenido</summary>
-      <form method="post" action="{% url 'catalogo_admin_crear' %}">
-        {% csrf_token %}
-        <label class="campo"><span>Documento JSON (queda en DRAFT)</span>
-          <textarea name="documento" rows="16">{
-  "type": "MOVIE",
-  "title": "Nueva película",
-  "synopsis": "Sinopsis.",
-  "releaseYear": 2026,
-  "genres": ["Drama"],
-  "productionCountries": ["CO"],
-  "audioLanguages": ["es"],
-  "subtitleLanguages": ["en"],
-  "ageRating": 12,
-  "coverUrl": "https://cdn.cineconecta.example/portadas/nueva.jpg",
-  "durationMinutes": 100,
-  "directors": ["Nombre Apellido"],
-  "cast": [{"actorName": "Actor", "characterName": "Personaje"}]
-}</textarea>
-        </label>
-        <button type="submit" class="boton--luz">Registrar</button>
-      </form>
-    </details>
-  </section>
+  <div class="fila">
+    <a class="boton boton--luz" href="{% url 'catalogo_admin_nuevo' %}">+ Registrar contenido</a>
+  </div>
 
-  <form method="get" class="filtros">
+  <form method="get" class="filtros separado">
     <label class="campo"><span>Estado</span>
-      <select name="status" onchange="this.form.submit()">
+      <select name="status" onchange="this.form.requestSubmit()">
         <option value="">Todos</option>
-        <option value="DRAFT" {% if request.GET.status == "DRAFT" %}selected{% endif %}>Borrador (DRAFT)</option>
-        <option value="PUBLISHED" {% if request.GET.status == "PUBLISHED" %}selected{% endif %}>Publicado (PUBLISHED)</option>
-        <option value="RETIRED" {% if request.GET.status == "RETIRED" %}selected{% endif %}>Retirado (RETIRED)</option>
+        <option value="DRAFT" {% if request.GET.status == "DRAFT" %}selected{% endif %}>Borrador</option>
+        <option value="PUBLISHED" {% if request.GET.status == "PUBLISHED" %}selected{% endif %}>Publicado</option>
+        <option value="RETIRED" {% if request.GET.status == "RETIRED" %}selected{% endif %}>Retirado</option>
       </select>
     </label>
     <noscript><button type="submit">Filtrar</button></noscript>
@@ -49,40 +27,32 @@
 
   <div class="tabla-marco separado">
     <table>
-      <thead><tr><th>Título</th><th>Tipo</th><th class="num">Año</th><th class="num">Clasif.</th><th>Estado</th><th>contentId</th><th>Acciones</th></tr></thead>
+      <thead><tr><th>Título</th><th>Tipo</th><th class="num">Año</th><th class="num">Clasificación</th><th>Estado</th><th>Acciones</th></tr></thead>
       <tbody>
         {% for c in contenidos %}
           <tr>
             <td><strong>{{ c.title }}</strong></td>
-            <td>{{ c.type }}</td>
+            <td>{{ c.type|es }}</td>
             <td class="num">{{ c.releaseYear }}</td>
-            <td class="num">{{ c.ageRating }}+</td>
-            <td><span class="estado estado--{{ c.status }}">{{ c.status }}</span></td>
-            <td><code>{{ c.contentId }}</code></td>
+            <td class="num">{% if c.ageRating %}{{ c.ageRating }}+{% else %}Todo público{% endif %}</td>
+            <td><span class="estado estado--{{ c.status }}">{{ c.status|es }}</span></td>
             <td>
               <div class="acciones">
+                {% if c.status != "RETIRED" %}
+                  <a class="boton boton--chico" href="{% url 'catalogo_admin_editar' c.contentId %}">Editar</a>
+                {% endif %}
                 {% if c.status == "DRAFT" %}
                   <form class="en-linea" method="post" action="{% url 'catalogo_admin_publicar' c.contentId %}">{% csrf_token %}<button class="boton--luz boton--chico">Publicar</button></form>
                 {% endif %}
                 {% if c.status != "RETIRED" %}
-                  <form class="en-linea" method="post" action="{% url 'catalogo_admin_retirar' c.contentId %}">{% csrf_token %}<button class="boton--chico">Retirar</button></form>
+                  <form class="en-linea" method="post" action="{% url 'catalogo_admin_retirar' c.contentId %}"
+                        data-confirmar="¿Retirar «{{ c.title }}»? Los clientes dejarán de verlo y no se puede volver a publicar.">{% csrf_token %}<button class="boton--chico">Retirar</button></form>
                 {% endif %}
               </div>
-              {% if c.status != "RETIRED" %}
-                <details>
-                  <summary>Editar o agregar atributo</summary>
-                  <form method="post" action="{% url 'catalogo_admin_actualizar' c.contentId %}">
-                    {% csrf_token %}
-                    <label class="visualmente-oculto" for="cambios-{{ c.contentId }}">Cambios en JSON</label>
-                    <textarea id="cambios-{{ c.contentId }}" name="documento" rows="3" placeholder='{"synopsis": "Nueva sinopsis", "premios": ["India Catalina"]}'></textarea>
-                    <button class="boton--chico">Guardar cambios</button>
-                  </form>
-                </details>
-              {% endif %}
             </td>
           </tr>
         {% empty %}
-          <tr><td colspan="7">No hay contenidos.</td></tr>
+          <tr><td colspan="6">No hay contenidos.</td></tr>
         {% endfor %}
       </tbody>
     </table>
