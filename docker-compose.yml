@@ -73,7 +73,10 @@ services:
     environment:
       PG_HOST: postgres
       PG_PORT: "5432"
-      MONGO_URI: mongodb://mongo:27017
+      # RNF17: crear validadores e índices (collMod, dropIndex) es tarea del dueño, no de la aplicación.
+      # PostgreSQL sigue con el usuario de la aplicación: estas semillas solo lo leen.
+      MONGO_URI: mongodb://${MONGO_ROOT_USER}:${MONGO_ROOT_PASSWORD}@mongo:27017/?authSource=admin
+    restart: on-failure:5  # MongoDB con autenticación tarda unos segundos más en aceptar conexiones el primer arranque
     volumes:
       - .:/app
     command: >

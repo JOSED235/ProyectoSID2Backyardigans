@@ -22,7 +22,7 @@
             <li><a href="{% url 'continuar_viendo' %}" {% if actual == 'continuar_viendo' %}aria-current="page"{% endif %}>Continuar viendo</a></li>
             <li><a href="{% url 'mi_lista' %}" {% if actual == 'mi_lista' %}aria-current="page"{% endif %}>Mi lista</a></li>
             <li><a href="{% url 'perfiles' %}" {% if actual == 'perfiles' or actual == 'perfil_editar' %}aria-current="page"{% endif %}>Perfiles</a></li>
-            <li><a href="{% url 'planes' %}" {% if actual == 'planes' %}aria-current="page"{% endif %}>Planes</a></li>
+            <li><a href="{% url 'planes' %}" {% if actual == 'planes' or actual == 'historial' %}aria-current="page"{% endif %}>Planes</a></li>
           {% elif request.session.admin_id %}
             <li><a href="{% url 'catalogo_admin' %}" {% if actual == 'catalogo_admin' or actual == 'catalogo_admin_nuevo' or actual == 'catalogo_admin_editar' %}aria-current="page"{% endif %}>Catálogo</a></li>
             <li><a href="{% url 'informe_ingresos' %}" {% if actual == 'informe_ingresos' %}aria-current="page"{% endif %}>Ingresos</a></li>

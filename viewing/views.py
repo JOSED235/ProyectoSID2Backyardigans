@@ -3,6 +3,7 @@
 import logging
 from functools import wraps
 
+from django.conf import settings
 from django.contrib import messages
 from django.db import DatabaseError
 from pymongo.errors import PyMongoError
@@ -346,7 +347,8 @@ def control_reproduccion_view(request):
     session_id = (request.POST.get('session_id') or '').strip()
     control = (request.POST.get('control') or '').strip()
     seek_seconds = request.POST.get('seek_seconds') or request.POST.get('seekSeconds')
-    simulated_seconds = request.POST.get('simulated_seconds')
+    # Solo las pruebas automáticas (DEBUG) pueden fijar los segundos; si no, el cliente podría inflar watchedSeconds.
+    simulated_seconds = request.POST.get('simulated_seconds') if settings.DEBUG else None
 
     try:
         res = services.procesar_control_reproduccion(

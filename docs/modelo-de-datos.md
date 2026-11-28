@@ -164,7 +164,7 @@ db.createCollection("contents", { validator: { $jsonSchema: {
 } } })
 ```
 
-Índices propuestos: índice de texto sobre `title` para la búsqueda, `{ status: 1, type: 1, releaseYear: -1 }` para navegar el catálogo con filtros, y `{ genres: 1 }` y `{ audioLanguages: 1 }` para esos dos filtros. Un índice compuesto no puede incluir dos arreglos, por eso van separados. El índice de texto busca por palabras completas, no por fragmentos.
+Índices (los crea `python -m catalog.setup_db`): `ix_contents_busqueda` `{ status: 1, titleSearch: 1, _id: 1, ageRating: 1 }` para la búsqueda por prefijo del título normalizado, `ix_contents_navegacion` `{ status: 1, type: 1, releaseYear: -1 }` para navegar el catálogo con filtros, `{ genres: 1 }` y `{ audioLanguages: 1 }` para esos dos filtros, y el único parcial `ux_contents_episode_id` sobre `seasons.episodes.episodeId`. Un índice compuesto no puede incluir dos arreglos, por eso los filtros multikey van separados. Se descartó el índice de texto que se propuso al principio porque solo encuentra palabras completas, no prefijos. Detalle y mediciones en `docs/modelo_documental.md` y `docs/resultados_mongodb.md`.
 
 ### my_list
 
@@ -203,7 +203,7 @@ Un documento por cada sesión de reproducción. Es el histórico: cada reproducc
 
 `episodeId` es nulo en películas y documentales. `watchedSeconds` se acumula solo mientras el estado es `PLAYING`, por eso un salto con el control de avance mueve `lastPositionSeconds` pero no suma tiempo visto.
 
-Índices propuestos: `{ startedAt: 1, planIdAtStart: 1, contentType: 1 }` para el informe de consumo y `{ profileId: 1, startedAt: -1 }` para el historial de un perfil.
+Índices (los crea `asegurar_indices()` en `viewing/services.py`): `{ startedAt: 1, planIdAtStart: 1, contentType: 1 }` para el informe de consumo y `{ profileId: 1, startedAt: -1 }` para el historial de un perfil.
 
 ### viewing_progress
 
@@ -226,7 +226,7 @@ Un documento por perfil y pieza reproducible (película, documental o episodio).
 
 Está separado de las sesiones porque responden preguntas distintas. Las sesiones son muchas por contenido y no cambian; el progreso es uno solo y se sobrescribe. Sin esta colección, Continuar viendo tendría que recorrer todas las sesiones del perfil cada vez. Es un dato derivado: si quedara desactualizado se reconstruye a partir de la última sesión.
 
-Índices propuestos: único `{ profileId: 1, contentId: 1, episodeId: 1 }` y `{ profileId: 1, completed: 1, lastActivityAt: -1 }` para Continuar viendo.
+Índices (los crea `asegurar_indices()` en `viewing/services.py`): único `{ profileId: 1, contentId: 1, episodeId: 1 }` y `{ profileId: 1, completed: 1, lastActivityAt: -1 }` para Continuar viendo.
 
 ### Validadores de las colecciones de visualización
 
@@ -251,7 +251,7 @@ docker compose exec -T web sh -c "python manage.py shell < scripts/aplicar_valid
 docker compose exec -T web sh -c "python manage.py shell < scripts/prueba_validadores_mongo.py"
 ```
 
-El script de instalación comprueba los documentos existentes antes de aplicar los validadores. Crea las colecciones ausentes o actualiza las existentes mediante `collMod`, sin eliminar documentos. Puede ejecutarse nuevamente; si detecta documentos incompatibles en la comprobación previa, interrumpe el proceso. La instalación es explícita y debe realizarse en cada entorno que aún no tenga los validadores.
+El script de instalación comprueba los documentos existentes antes de aplicar los validadores. Crea las colecciones ausentes o actualiza las existentes mediante `collMod`, sin eliminar documentos. Puede ejecutarse nuevamente; si detecta documentos incompatibles en la comprobación previa, interrumpe el proceso. En Docker lo ejecuta el servicio `semillas` en cada `docker compose up`, después de cargar las sesiones históricas.
 
 #### Resultados de pruebas
 
@@ -272,9 +272,11 @@ También se ejecutaron 66 casos de regresión distribuidos entre Mi lista (9), a
 Búsqueda paginada desde un perfil, donde `maxAgeRating` se lee de PostgreSQL:
 
 ```js
+// q normalizado (minúscula, sin tildes) y escapado: búsqueda por prefijo que usa ix_contents_busqueda
 db.contents.find({ status: "PUBLISHED", ageRating: { $lte: maxAgeRating },
-                   $text: { $search: q }, type: "SERIES", genres: "Drama",
+                   titleSearch: { $regex: "^" + q }, type: "SERIES", genres: "Drama",
                    audioLanguages: "es", releaseYear: 2023 })
+           .sort({ titleSearch: 1, _id: 1 })
            .skip((page - 1) * pageSize).limit(pageSize)
 ```
 

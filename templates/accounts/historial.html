@@ -1,37 +1,39 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="utf-8">
-  <title>Historial - CineConecta</title>
-</head>
-<body>
-  <h1>Suscripciones y pagos</h1>
+{% extends "base.html" %}
+{% block titulo %}Historial de suscripciones y pagos{% endblock %}
+{% block contenido %}
+  <header class="encabezado">
+    <span class="antetitulo">Taquilla</span>
+    <h1>Suscripciones y pagos</h1>
+    <p>De la más reciente a la más antigua. Fechas en hora de Colombia.</p>
+  </header>
 
   {% if suscripciones %}
-    <p>Fechas en hora de Colombia.</p>
-    <table border="1" cellpadding="6">
-      <tr>
-        <th>Plan</th><th>Precio (COP)</th><th>Inicio</th><th>Fin</th><th>Estado</th>
-        <th>Pago</th><th>Monto (COP)</th><th>Pagado el</th><th>Referencia</th>
-      </tr>
-      {% for s in suscripciones %}
-        <tr>
-          <td>{{ s.plan }}</td>
-          <td>${{ s.precio|floatformat:"0g" }}</td>
-          <td>{{ s.inicio|date:"d/m/Y H:i" }}</td>
-          <td>{{ s.fin|date:"d/m/Y H:i" }}</td>
-          <td>{{ s.estado }}</td>
-          <td>{{ s.pago_id|default:"-" }}</td>
-          <td>{% if s.monto %}${{ s.monto|floatformat:"0g" }}{% else %}-{% endif %}</td>
-          <td>{{ s.pagado|date:"d/m/Y H:i"|default:"-" }}</td>
-          <td>{{ s.referencia|default:"-" }}</td>
-        </tr>
-      {% endfor %}
-    </table>
+    <div class="tabla-marco">
+      <table>
+        <thead>
+          <tr>
+            <th>Plan</th><th class="num">Precio (COP)</th><th>Inicio</th><th>Fin</th><th>Estado</th>
+            <th class="num">Pago</th><th class="num">Monto (COP)</th><th>Pagado el</th><th>Referencia</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in suscripciones %}
+            <tr>
+              <td>{{ s.plan }}</td>
+              <td class="num">${{ s.precio|floatformat:"0g" }}</td>
+              <td>{{ s.inicio|date:"d/m/Y H:i" }}</td>
+              <td>{{ s.fin|date:"d/m/Y H:i" }}</td>
+              <td><span class="estado {% if s.estado == 'VIGENTE' %}estado--disponible{% else %}estado--nodisponible{% endif %}">{% if s.estado == 'VIGENTE' %}Vigente{% else %}Vencida{% endif %}</span></td>
+              <td class="num">{{ s.pago_id|default:"-" }}</td>
+              <td class="num">{% if s.monto %}${{ s.monto|floatformat:"0g" }}{% else %}-{% endif %}</td>
+              <td>{{ s.pagado|date:"d/m/Y H:i"|default:"-" }}</td>
+              <td>{{ s.referencia|default:"-" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   {% else %}
-    <p>No tiene suscripciones.</p>
+    <p>No tiene suscripciones. <a href="{% url 'planes' %}">Ver planes</a></p>
   {% endif %}
-
-  <p><a href="{% url 'home' %}">Volver</a></p>
-</body>
-</html>
+{% endblock %}

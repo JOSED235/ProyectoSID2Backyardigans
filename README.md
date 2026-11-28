@@ -10,10 +10,28 @@ Aplicación web con Django, PostgreSQL y MongoDB.
 | `accounts/` | Cuentas, perfiles y administradores | Juli |
 | `subscriptions/` | Planes, suscripciones, pagos e informe de ingresos | Jose David |
 | `catalog/` | Catálogo y búsqueda en MongoDB (ver "Catálogo en MongoDB") | Ivan |
-| `viewing/` | Mi lista, reproducción e informe de consumo | Samuel |
-| `templates/` | Plantillas HTML; todas extienden `base.html` | |
-| `static/` | CSS (`css/app.css`) y fuentes autoalojadas de la interfaz (ver `docs/DESIGN.md`) | |
-| `docs/` | Enunciado, requerimientos y modelo de datos | |
+| `viewing/` | Mi lista, reproducción, Continuar viendo, conciliación y cierre por inactividad | Samuel |
+| `reports/` | Informe de consumo por plan y tipo de contenido | Samuel |
+| `sql/postgres/` | Scripts de creación, carga, casos inválidos, índices y catálogo de la base relacional | Jose David |
+| `scripts/` | Semillas de MongoDB, validadores de las colecciones de visualización y pruebas por HTTP | |
+| `templates/` | Plantillas HTML; todas extienden `base.html` | Jose David |
+| `static/` | CSS (`css/app.css`) y fuentes autoalojadas de la interfaz (ver `docs/DESIGN.md`) | Jose David |
+| `docs/` | Enunciado, requerimientos, entrega previa, modelo de datos y evidencias (ver "Entregables") | |
+
+## Entregables
+
+| Lo que pide la entrega | Dónde está |
+|---|---|
+| Entrega previa (justificación de MongoDB, modelo documental, catálogo relacional, reflexión sobre IA) | `docs/entrega-previa.md` (versión entregada el 25/11/2026) |
+| Requerimientos funcionales y no funcionales | `docs/Especificación de requerimientos SID2.docx` (entradas y salidas) y `docs/requerimientos-implementados.md` (estado y evidencia de cada uno) |
+| Código e instrucciones de ejecución | Este README ("Opción A" con Docker) |
+| Scripts de creación y carga de la base relacional | `sql/postgres/01_esquema.sql` a `04_casos_invalidos.sql` |
+| Carga de MongoDB | `catalog/setup_db.py`, `catalog/seed.py`, `scripts/semilla_admin.py`, `scripts/semilla_mongo.py`, `scripts/aplicar_validadores_mongo.py` (todos en el servicio `semillas`) |
+| Justificación de persistencia | `docs/justificacion_mongodb.md`, `docs/modelo-de-datos.md` (secciones 1, 3 y 5) |
+| Justificación de integración (identificadores, referencias, datos duplicados, fallos) | `docs/modelo-de-datos.md` (sección 4) y `docs/manejo-fallos-rnf08.md` |
+| Justificación de índices | `docs/catalogo-objetos-relacional.md` (PostgreSQL), `docs/modelo_documental.md` y `docs/modelo-de-datos.md` (MongoDB) |
+| Evidencias de optimización (datos, planes y mediciones) | `docs/comparacion-indices-postgres.md` (120 009 pagos) y `docs/resultados_mongodb.md` (50 000 contenidos) |
+| Guion de la demostración | `docs/guion-sustentacion.md` |
 
 ## Opción A: todo en Docker (recomendada)
 
@@ -29,7 +47,7 @@ docker compose up -d --build
 
 Levanta `postgres` (PostgreSQL 18), `mongo` (MongoDB 8), `web` (Django), `viewing-cleanup`, que cada 5 minutos cierra las reproducciones sin actividad (RNF08), y `semillas`, que carga MongoDB y termina. La aplicación queda en http://localhost:8000 (o el `WEB_PORT`) y se recarga sola al guardar el código. El primer arranque crea las tablas, carga los datos de prueba de PostgreSQL (`01` y `02`) y crea los usuarios de la aplicación en las dos bases (RNF17).
 
-`semillas` corre en cada `up` y no duplica datos: validador e índices de `contents` (`catalog.setup_db`), el administrador `admin@cineconecta.com` / `clave12345` (`semilla_admin.py`), los contenidos demo y las sesiones históricas (`semilla_mongo.py`) y 500 contenidos de volumen (`catalog.seed --total 500`). Al terminar, `docker compose ps -a` lo muestra como `Exited (0)`. Si falla: `docker compose logs semillas`. La imagen incluye `mongomock`, así que las pruebas del catálogo corren con `docker compose exec web python -m unittest discover -s catalog/tests -t .`.
+`semillas` corre en cada `up` y no duplica datos: validador e índices de `contents` (`catalog.setup_db`), el administrador `admin@cineconecta.com` / `clave12345` (`semilla_admin.py`), los contenidos demo y las sesiones históricas (`semilla_mongo.py`), los validadores `$jsonSchema` de `my_list`, `viewing_sessions` y `viewing_progress` (`aplicar_validadores_mongo.py`) y 500 contenidos de volumen (`catalog.seed --total 500`). Al terminar, `docker compose ps -a` lo muestra como `Exited (0)`. Si falla: `docker compose logs semillas`. La imagen incluye `mongomock`, así que las pruebas del catálogo corren con `docker compose exec web python -m unittest discover -s catalog/tests -t .`.
 
 | Para | Comando |
 |---|---|
@@ -222,7 +240,7 @@ Con Docker (con el venv, quitar `docker compose exec web`). Las pruebas que cont
 | Fallo antes del commit (RNF04) | `docker compose exec web python manage.py demo_contratacion fallo --email bruno@prueba.com` | Inserta suscripción y pago, falla y no queda nada |
 | Restricciones de la base | `docker compose exec postgres psql -U postgres -d cineconecta -f /sql/04_casos_invalidos.sql` | 10 errores, cada uno con la restricción indicada |
 | Índice antes y después (RNF09) | Ejecutar `/sql/03_volumen.sql` y luego `/sql/05_indices_antes_despues.sql` | `Seq Scan` sin el índice, `Bitmap Index Scan on ix_payments_paidat` con él |
-| Informe de ingresos | `/suscripcion/informes/ingresos/?desde=AAAA-MM-DD&hasta=AAAA-MM-DD` | Tabla por plan con total general y enlace a CSV. Responde 403 hasta que exista el login de administradores (ver Avances) |
+| Informe de ingresos | `/suscripcion/informes/ingresos/?desde=AAAA-MM-DD&hasta=AAAA-MM-DD` | Tabla por plan con total general y enlace a CSV. Exige sesión de administrador: un cliente o un visitante recibe 403 |
 
 Documentos de esta parte: `docs/catalogo-objetos-relacional.md` (RP16) y `docs/comparacion-indices-postgres.md` (RNF09, RP19).
 
@@ -230,9 +248,7 @@ Documentos de esta parte: `docs/catalogo-objetos-relacional.md` (RP16) y `docs/c
 
 Módulo `catalog/`. La lógica (`schema.py`, `validation.py`, `documents.py`, `services.py`) no depende de Django y se prueba sin MongoDB; las vistas solo leen la sesión y PostgreSQL y llaman al servicio.
 
-> **Conexión a MongoDB: pendiente.** Aún no se ha entregado la URI de MongoDB (Atlas). Los scripts usan `MONGO_URI` y `MONGO_DB` del `.env`; con Docker sirve el `mongo` del `docker-compose.yml`. Cuando llegue la URI de Atlas, va **solo en el `.env`**: `MONGO_URI=` _(pendiente)_.
->
-> **No se ha ejecutado contra un MongoDB real.** No hay cifras de rendimiento: `docs/resultados_mongodb.md` se genera con `benchmark` cuando haya base.
+Los scripts usan `MONGO_URI` y `MONGO_DB` del `.env`; con Docker se usa el `mongo` del `docker-compose.yml`. Para usar MongoDB Atlas, la URI va **solo en el `.env`**. Probado contra MongoDB 8 en Docker el 2026-11-26: `setup_db --comprobar`, `seed --total 50000` y `benchmark` (resultados en `docs/resultados_mongodb.md`).
 
 | Paso | Comando (con Docker anteponer `docker compose exec web`) | Resultado esperado |
 |---|---|---|
@@ -416,3 +432,11 @@ Cada uno agrega aquí lo que va terminando.
 - Mi lista respeta la clasificación del perfil: el selector solo ofrece lo publicado y permitido, y el servidor rechaza agregar algo por encima de la clasificación (403, `CLASIFICACION_NO_PERMITIDA`). Lo guardado antes de esta regla se muestra como "No permitido para este perfil" y sin botón de reproducir.
 - Los errores de las pantallas (reproducir no permitido, duplicados, perfil ajeno, acceso de un cliente a administración) se muestran en una página con el mismo código HTTP y un botón para volver (`templates/error.html`), en vez de JSON o texto plano. Las respuestas JSON de la API no cambian.
 - Pruebas por HTTP: `scripts/prueba_formulario_catalogo.py` y `scripts/prueba_pantallas.py` (recorrido de visitante, cliente y administrador). Se corren con `docker compose exec -T web sh -c "python manage.py shell < scripts/<nombre>.py"`. Todas las pruebas pasan con la base recién cargada.
+
+**28/11/2026 - Jose David: revisión contra la rúbrica e integración del trabajo de Juli**
+
+- Se fusionó la rama `feat/cuentas-perfiles` de Juli (historial RF-CUE05, usuarios de privilegios mínimos RNF17 y validador de `admins`), que había quedado fuera de `main` porque se subió después de fusionar el PR #5. Conflictos resueltos en `README.md` y `templates/home.html`; `historial.html` ahora extiende `base.html` y se enlaza desde el inicio y desde Planes.
+- `semillas` entra a MongoDB como `root`, porque `collMod` y `dropIndex` no están en el rol de la aplicación. `web` y `viewing-cleanup` siguen con `cineconecta_app`. **Para todos:** agregar al `.env` las variables nuevas de `.env.example` y empezar de cero una vez (`docker compose down -v` y `docker compose up -d --build`).
+- Seguridad: el control de reproducción solo acepta `simulated_seconds` con `DJANGO_DEBUG=1` (las pruebas lo usan; sin esto un cliente podía inflar el tiempo visto). Los dos logins ejecutan bcrypt aunque el correo no exista, así el tiempo de respuesta no revela qué correos están registrados.
+- Documentos nuevos: `docs/entrega-previa.md` (la entrega del 25/11), `docs/requerimientos-implementados.md` (estado y evidencia de cada RF y RNF) y `docs/guion-sustentacion.md` (orden de la demostración y consultas para mostrar en las bases). Sección "Entregables" al inicio de este README. Se corrigieron textos desactualizados en `docs/modelo-de-datos.md` (consulta con `$text`, índices "propuestos").
+- Probado con `docker compose down -v`: las 14 pruebas de `scripts/`, la de conciliación y las 91 de `catalog/tests` pasan; las dos demostraciones de contratación y las rutas de rechazo de la sustentación funcionan con los usuarios de privilegios mínimos.

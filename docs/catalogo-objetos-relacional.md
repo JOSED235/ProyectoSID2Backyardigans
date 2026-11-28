@@ -150,3 +150,16 @@ Mantener la lógica en un solo lugar (la aplicación) facilita mostrarla y proba
 | Pago de valor cero | `ck_payments_amount` |
 | Suscripción de una cuenta inexistente | `fk_subs_account` |
 | Plan con precio negativo | `ck_plans_price` |
+
+## Usuarios y privilegios (RNF17)
+
+Agregado después de la entrega previa. `sql/postgres/07_usuario_app.sql` crea el rol `cineconecta_app` (con `LOGIN`), con el que se conecta la aplicación (`PG_APP_USER` en `cineconecta/settings.py`). El dueño de la base (`PG_USER`) solo ejecuta los scripts de creación y carga. La contraseña llega como variable de psql desde el `.env`; no está en el repositorio.
+
+| Tabla | Privilegios de `cineconecta_app` | Por qué |
+|---|---|---|
+| `accounts` | `SELECT`, `INSERT`, `UPDATE` | Login, registro y `SELECT ... FOR UPDATE`, que exige `UPDATE` |
+| `profiles` | `SELECT`, `INSERT`, `UPDATE` | Crear, editar y desactivar (`isActive = '0'`) |
+| `subscriptions`, `payments` | `SELECT`, `INSERT` | La contratación solo inserta; informes e historial leen |
+| `plans` | `SELECT` | La aplicación no cambia los planes |
+
+Ningún privilegio `DELETE` (en el modelo nada se borra) ni DDL. Comprobado el 2026-11-28 con el usuario de la aplicación: `DELETE FROM payments` y `UPDATE plans` responden `permission denied`, y `DROP TABLE plans` responde `must be owner of table plans`.

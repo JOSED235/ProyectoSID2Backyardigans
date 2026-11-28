@@ -13,6 +13,16 @@ from cineconecta.mongo import db
 
 from . import perfiles
 
+# Hash de relleno: si el correo no existe se compara igual, así la respuesta tarda lo mismo
+# y no revela qué correos están registrados.
+_HASH_RELLENO = bcrypt.hashpw(b'relleno', bcrypt.gensalt(12))
+
+
+def _clave_valida(password, password_hash):
+    """bcrypt.checkpw siempre se ejecuta, exista o no la cuenta."""
+    ok = bcrypt.checkpw(password.encode(), password_hash.encode() if password_hash else _HASH_RELLENO)
+    return ok and password_hash is not None
+
 
 @sensitive_post_parameters('password')  # si hay un error, Django no muestra la contraseña en el reporte
 def registro_view(request):
@@ -79,7 +89,7 @@ def login_view(request):
 
         # bcrypt.checkpw toma la sal que viene dentro del hash guardado,
         # vuelve a calcular el hash de la contraseña escrita y los compara.
-        if cuenta and bcrypt.checkpw(password.encode(), cuenta[2].encode()):
+        if _clave_valida(password, cuenta[2] if cuenta else None):
             request.session.flush()  # borra cualquier sesión anterior (por ejemplo, de administrador)
             request.session['account_id'] = cuenta[0]
             request.session['account_name'] = cuenta[1]
@@ -136,7 +146,7 @@ def admin_login_view(request):
 
         admin = db.admins.find_one({'email': email})
 
-        if admin and bcrypt.checkpw(password.encode(), admin['passwordHash'].encode()):
+        if _clave_valida(password, admin['passwordHash'] if admin else None):
             request.session.flush()  # un administrador no conserva la sesión de un cliente
             # Las vistas de administración revisan este valor en el servidor (RNF02).
             request.session['admin_id'] = admin['_id']

@@ -9,6 +9,7 @@
     {% else %}
       <p>No tiene una suscripción vigente. Elija un plan: cada boleta vale por 30 días.</p>
     {% endif %}
+    <p><a href="{% url 'historial' %}">Ver el historial de suscripciones y pagos</a></p>
   </header>
 
   <form method="post">
