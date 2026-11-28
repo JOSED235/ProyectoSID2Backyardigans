@@ -32,7 +32,7 @@ Aplicación web con Django, PostgreSQL y MongoDB.
 | Justificación de índices | `docs/catalogo-objetos-relacional.md` (PostgreSQL), `docs/modelo_documental.md` y `docs/modelo-de-datos.md` (MongoDB) |
 | Evidencias de optimización (datos, planes y mediciones) | `docs/comparacion-indices-postgres.md` (120 009 pagos) y `docs/resultados_mongodb.md` (50 000 contenidos) |
 | Guion de la demostración | `docs/presentacion/guion-sustentacion.md` |
-| Diapositivas y guion de exposición por integrante | `docs/presentacion/` (`diapositivas.html`, `guion-exposicion.md`) |
+| Diapositivas y guion de exposición por integrante | `docs/presentacion/` (`CineConecta-sustentacion.pptx`, `guion-exposicion.md`) |
 
 ## Opción A: todo en Docker (recomendada)
 

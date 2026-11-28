@@ -1,6 +1,8 @@
 # Guion de exposición por integrante
 
-Qué presenta cada uno, en qué orden y qué decir. La repartición sigue lo que cada uno hizo según el historial de git y los PR fusionados. Los pasos técnicos de la demo (cuentas, orden, consultas) están en [guion-sustentacion.md](guion-sustentacion.md); las diapositivas en [diapositivas.html](diapositivas.html).
+Qué presenta cada uno, en qué orden y qué decir. La repartición sigue lo que cada uno hizo según el historial de git y los PR fusionados. Los pasos técnicos de la demo (cuentas, orden, consultas) están en [guion-sustentacion.md](guion-sustentacion.md); las diapositivas en [CineConecta-sustentacion.pptx](CineConecta-sustentacion.pptx).
+
+Las diapositivas no dicen quién presenta cada parte ni el peso de cada tema en la rúbrica: eso queda solo en este documento.
 
 Duración total: unos 30 minutos. La sustentación individual (30 % de la nota) evalúa a cada uno sobre su módulo y con escenarios nuevos, así que cada uno debe dominar su parte y poder explicar el flujo completo.
 
@@ -28,18 +30,16 @@ Duración total: unos 30 minutos. La sustentación individual (30 % de la nota) 
 | 11 | Seguridad | Juli | 1,5 |
 | 12-13 | Requerimientos y datos de prueba | Jose David | 1,5 |
 | 14-18 | Demo en vivo | Cada uno su paso (ver abajo) | 12 |
-| 19 | Repartición | Juli | 0,5 |
-| 20-23 | Una diapositiva por integrante | Cada uno la suya | 2 |
-| 24 | Reflexión sobre IA | Una frase cada uno; Juli abre | 1 |
-| 25 | Preguntas | Juli | |
+| 19 | Reflexión sobre IA | Una frase cada uno; Juli abre | 1,5 |
+| 20 | Preguntas | Juli; cada uno responde sobre su módulo | 3 |
 
-Navegación: flechas o clic para avanzar, `N` muestra las notas del orador (traen respuestas a preguntas probables), `F` pantalla completa.
+Las notas del orador de cada diapositiva (vista Moderador de PowerPoint) traen los puntos clave y respuestas a preguntas probables.
 
 ---
 
 ## Jose David Rodriguez
 
-**Diapositivas:** 1 a 4, 6, 9, 10 (PostgreSQL), 12, 13, 14, 20. **Demo:** contratación (paso 1), informe de ingresos, concurrencia y fallo. **Preparación previa:** levantar Docker desde cero y abrir los dos clientes de base de datos (pasos de [guion-sustentacion.md](guion-sustentacion.md), "Antes de entrar").
+**Diapositivas:** 1 a 4, 6, 9, 10 (PostgreSQL), 12, 13 y 14. **Demo:** contratación (paso 1), informe de ingresos, concurrencia y fallo. **Preparación previa:** levantar Docker desde cero y abrir los dos clientes de base de datos (pasos de [guion-sustentacion.md](guion-sustentacion.md), "Antes de entrar").
 
 ### Apertura (diapositivas 1 a 4)
 
@@ -83,7 +83,7 @@ Navegación: flechas o clic para avanzar, `N` muestra las notas del orador (trae
 - **Concurrencia:** después de que se registre la cuenta nueva, correr `demo_contratacion concurrencia --email prueba.concurrencia@prueba.com`. Narrar: "A crea la suscripción y espera 3 segundos antes del commit; B espera el bloqueo y al entrar ve la suscripción de A y se rechaza." Consulta A: 1 vigente, 1 pago.
 - **Fallo:** `demo_contratacion fallo --email bruno@prueba.com`. "Inserta suscripción y pago, falla antes del commit y no queda nada." Consultas B y C: 0. "El hueco en la secuencia de `subscriptionId` no es un registro parcial: las secuencias no son transaccionales."
 
-### Su diapositiva (20) y preguntas
+### Preguntas probables
 
 | Pregunta | Respuesta |
 |---|---|
@@ -97,7 +97,7 @@ Navegación: flechas o clic para avanzar, `N` muestra las notas del orador (trae
 
 ## Maria Juliana Marin
 
-**Diapositivas:** 9 (perfiles), 11, 19, 21, 24 (abre), 25. **Demo:** perfil de carla (paso 2), historial, rechazo por máximo de perfiles, registro de la cuenta para la concurrencia, privilegios mínimos.
+**Diapositivas:** 9 (perfiles), 11, 19 (abre) y 20. **Demo:** perfil de carla (paso 2), historial, rechazo por máximo de perfiles, registro de la cuenta para la concurrencia, privilegios mínimos.
 
 ### Perfiles concurrentes (diapositiva 9, después de Jose David)
 
@@ -130,11 +130,10 @@ Navegación: flechas o clic para avanzar, `N` muestra las notas del orador (trae
 - **Rechazo por máximo de perfiles:** entrar con `diego@prueba.com` (Premium, 5 de 5), crear `Extra`: 409 "Su plan permite 5 perfiles activos y ya tiene 5". "El conteo se hace con la fila de la cuenta bloqueada."
 - **Registro en vivo** antes de la concurrencia: Crear cuenta con `prueba.concurrencia@prueba.com`. "Si el correo ya existe responde 409, y el índice `ux_accounts_email_ci` no distingue mayúsculas." Cerrar sesión y ceder a Jose David.
 
-### Repartición, su diapositiva (19 y 21) y cierre
+### Reflexión sobre IA, cierre y preguntas probables
 
-- Repartición: "Trabajamos por módulos verticales: cada uno tiene backend, pantallas, datos de prueba y un tema de la rúbrica."
-- IA (24): abrir con "Usamos IA para dudas técnicas, estructuras de código y borradores; todo lo verificamos con pruebas", y dar paso a una frase de cada uno con un caso propio en que la IA se equivocó.
-- Cierre (25): "Las dos bases siguen abiertas para revisar cualquier dato."
+- IA (19): abrir con "Usamos IA para dudas técnicas, estructuras de código y borradores; todo lo verificamos con pruebas", y dar paso a una frase de cada uno con un caso propio en que la IA se equivocó.
+- Cierre (20): "Las dos bases siguen abiertas para revisar cualquier dato."
 
 | Pregunta | Respuesta |
 |---|---|
@@ -148,7 +147,7 @@ Navegación: flechas o clic para avanzar, `N` muestra las notas del orador (trae
 
 ## Ivan Quintero
 
-**Diapositivas:** 4 (filas de MongoDB), 5, 7 (`contents`), 10 (MongoDB), 22. **Demo:** búsqueda y detalle de serie (paso 3), perfil Niños en el rechazo por clasificación, Compass con el catálogo.
+**Diapositivas:** 4 (filas de MongoDB), 5, 7 (`contents`) y 10 (MongoDB). **Demo:** búsqueda y detalle de serie (paso 3), perfil Niños en el rechazo por clasificación, Compass con el catálogo.
 
 ### Qué va en cada base, lado documental (diapositiva 4)
 
@@ -180,7 +179,7 @@ Navegación: flechas o clic para avanzar, `N` muestra las notas del orador (trae
 - **Rechazo por clasificación (después de Samuel):** con el perfil Niños (7+) de ana, "Sombras en la noche" no aparece en la búsqueda, y su dirección directa responde 404.
 - **Si hay tiempo, administración del catálogo:** en la ventana del administrador, `/catalogo/admin/`, crear un contenido (queda en DRAFT), publicarlo, agregar un atributo nuevo y retirarlo. En Compass se ve que retirar no lo borra.
 
-### Su diapositiva (22) y preguntas
+### Preguntas probables
 
 | Pregunta | Respuesta |
 |---|---|
@@ -194,7 +193,7 @@ Navegación: flechas o clic para avanzar, `N` muestra las notas del orador (trae
 
 ## Samuel Granda
 
-**Diapositivas:** 7 (actividad), 8, 23. **Demo:** reproducción y Continuar viendo (pasos 4 y 5), rechazos por suscripción vencida y por clasificación, informe de consumo, caída de MongoDB si lo piden.
+**Diapositivas:** 7 (actividad) y 8. **Demo:** reproducción y Continuar viendo (pasos 4 y 5), rechazos por suscripción vencida y por clasificación, informe de consumo, caída de MongoDB si lo piden.
 
 ### Modelo documental, actividad (diapositiva 7, segunda mitad)
 
@@ -219,7 +218,7 @@ Navegación: flechas o clic para avanzar, `N` muestra las notas del orador (trae
 - **Informe de consumo (ventana del administrador):** desde `2026-09-01` hasta hoy. "Minutos y perfiles distintos por plan vigente al iniciar cada sesión y por tipo de contenido. Agrupa en `viewing_sessions` con `$addToSet` de `profileId` y toma los nombres de plan de PostgreSQL: combina las dos bases. ana y diego aparecen en dos planes por sus sesiones históricas." Exportar a CSV.
 - **Si piden la caída:** `docker compose stop mongo`, abrir Mi lista: 503 con mensaje controlado; `docker compose start mongo`.
 
-### Su diapositiva (23) y preguntas
+### Preguntas probables
 
 | Pregunta | Respuesta |
 |---|---|
@@ -234,5 +233,5 @@ Navegación: flechas o clic para avanzar, `N` muestra las notas del orador (trae
 ## Antes del día
 
 1. Ensayar una vez el flujo completo en el orden de [guion-sustentacion.md](guion-sustentacion.md), con `docker compose down -v` antes.
-2. Cada uno lee las notas de su diapositiva (`N` en el visor) y prepara un caso propio de la reflexión sobre IA (`docs/entrega-previa.md`, sección 4).
+2. Cada uno lee las notas del orador de sus diapositivas y prepara un caso propio de la reflexión sobre IA (`docs/entrega-previa.md`, sección 4).
 3. Tener a mano el `.env` con las variables nuevas de `.env.example`; sin ellas la aplicación no conecta con los usuarios de privilegios mínimos.
