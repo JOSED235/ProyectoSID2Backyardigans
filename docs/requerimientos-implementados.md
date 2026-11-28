@@ -76,7 +76,7 @@ Responsables: JD = Jose David, Ju = Juli, Iv = Ivan, Sa = Samuel.
 | RNF11 Atributos nuevos sin migración | Cumple | `additionalProperties` | `test_atributo_nuevo_sin_migrar_los_demas` | Iv |
 | RNF12 Modelo del anexo intacto | Cumple | `01_esquema.sql` | `docs/catalogo-objetos-relacional.md`, `06_catalogo.sql` | JD |
 | RNF13 Objetos agregados justificados | Cumple | `docs/catalogo-objetos-relacional.md` | `04_casos_invalidos.sql` | JD |
-| RNF14 Flujo completo desde la interfaz | Cumple | plantillas en `templates/` | `prueba_pantallas.py`, `docs/guion-sustentacion.md` | JD, todos |
+| RNF14 Flujo completo desde la interfaz | Cumple | plantillas en `templates/` | `prueba_pantallas.py`, `docs/presentacion/guion-sustentacion.md` | JD, todos |
 | RNF15 Perfiles simultáneos sin pasar el máximo | Cumple | `crear_perfil` con `FOR UPDATE` | `prueba_perfiles.py` (5) | Ju |
 | RNF16 Credenciales fuera del código | Cumple | `.env` (ignorado), `.env.example` vacío | `.gitignore` | Ju |
 | RNF17 Usuarios de privilegios mínimos | Cumple | `07_usuario_app.sql`, `mongo_usuarios.js`; la aplicación usa `cineconecta_app` y solo `semillas` usa `root` | `docs/catalogo-objetos-relacional.md` (usuarios), README "Probar los usuarios de base de datos" | Ju |

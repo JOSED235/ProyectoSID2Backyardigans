@@ -31,7 +31,8 @@ Aplicación web con Django, PostgreSQL y MongoDB.
 | Justificación de integración (identificadores, referencias, datos duplicados, fallos) | `docs/modelo-de-datos.md` (sección 4) y `docs/manejo-fallos-rnf08.md` |
 | Justificación de índices | `docs/catalogo-objetos-relacional.md` (PostgreSQL), `docs/modelo_documental.md` y `docs/modelo-de-datos.md` (MongoDB) |
 | Evidencias de optimización (datos, planes y mediciones) | `docs/comparacion-indices-postgres.md` (120 009 pagos) y `docs/resultados_mongodb.md` (50 000 contenidos) |
-| Guion de la demostración | `docs/guion-sustentacion.md` |
+| Guion de la demostración | `docs/presentacion/guion-sustentacion.md` |
+| Diapositivas y guion de exposición por integrante | `docs/presentacion/` (`diapositivas.html`, `guion-exposicion.md`) |
 
 ## Opción A: todo en Docker (recomendada)
 
@@ -438,5 +439,5 @@ Cada uno agrega aquí lo que va terminando.
 - Se fusionó la rama `feat/cuentas-perfiles` de Juli (historial RF-CUE05, usuarios de privilegios mínimos RNF17 y validador de `admins`), que había quedado fuera de `main` porque se subió después de fusionar el PR #5. Conflictos resueltos en `README.md` y `templates/home.html`; `historial.html` ahora extiende `base.html` y se enlaza desde el inicio y desde Planes.
 - `semillas` entra a MongoDB como `root`, porque `collMod` y `dropIndex` no están en el rol de la aplicación. `web` y `viewing-cleanup` siguen con `cineconecta_app`. **Para todos:** agregar al `.env` las variables nuevas de `.env.example` y empezar de cero una vez (`docker compose down -v` y `docker compose up -d --build`).
 - Seguridad: el control de reproducción solo acepta `simulated_seconds` con `DJANGO_DEBUG=1` (las pruebas lo usan; sin esto un cliente podía inflar el tiempo visto). Los dos logins ejecutan bcrypt aunque el correo no exista, así el tiempo de respuesta no revela qué correos están registrados.
-- Documentos nuevos: `docs/entrega-previa.md` (la entrega del 25/11), `docs/requerimientos-implementados.md` (estado y evidencia de cada RF y RNF) y `docs/guion-sustentacion.md` (orden de la demostración y consultas para mostrar en las bases). Sección "Entregables" al inicio de este README. Se corrigieron textos desactualizados en `docs/modelo-de-datos.md` (consulta con `$text`, índices "propuestos").
+- Documentos nuevos: `docs/entrega-previa.md` (la entrega del 25/11), `docs/requerimientos-implementados.md` (estado y evidencia de cada RF y RNF) y `docs/presentacion/guion-sustentacion.md` (orden de la demostración y consultas para mostrar en las bases). Sección "Entregables" al inicio de este README. Se corrigieron textos desactualizados en `docs/modelo-de-datos.md` (consulta con `$text`, índices "propuestos").
 - Probado con `docker compose down -v`: las 14 pruebas de `scripts/`, la de conciliación y las 91 de `catalog/tests` pasan; las dos demostraciones de contratación y las rutas de rechazo de la sustentación funcionan con los usuarios de privilegios mínimos.
