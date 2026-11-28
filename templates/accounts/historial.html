@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Historial - CineConecta</title>
+</head>
+<body>
+  <h1>Suscripciones y pagos</h1>
+
+  {% if suscripciones %}
+    <p>Fechas en hora de Colombia.</p>
+    <table border="1" cellpadding="6">
+      <tr>
+        <th>Plan</th><th>Precio (COP)</th><th>Inicio</th><th>Fin</th><th>Estado</th>
+        <th>Pago</th><th>Monto (COP)</th><th>Pagado el</th><th>Referencia</th>
+      </tr>
+      {% for s in suscripciones %}
+        <tr>
+          <td>{{ s.plan }}</td>
+          <td>${{ s.precio|floatformat:"0g" }}</td>
+          <td>{{ s.inicio|date:"d/m/Y H:i" }}</td>
+          <td>{{ s.fin|date:"d/m/Y H:i" }}</td>
+          <td>{{ s.estado }}</td>
+          <td>{{ s.pago_id|default:"-" }}</td>
+          <td>{% if s.monto %}${{ s.monto|floatformat:"0g" }}{% else %}-{% endif %}</td>
+          <td>{{ s.pagado|date:"d/m/Y H:i"|default:"-" }}</td>
+          <td>{{ s.referencia|default:"-" }}</td>
+        </tr>
+      {% endfor %}
+    </table>
+  {% else %}
+    <p>No tiene suscripciones.</p>
+  {% endif %}
+
+  <p><a href="{% url 'home' %}">Volver</a></p>
+</body>
+</html>

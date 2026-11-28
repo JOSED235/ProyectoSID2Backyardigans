@@ -10,6 +10,9 @@ services:
       POSTGRES_USER: ${PG_USER}
       POSTGRES_PASSWORD: ${PG_PASSWORD}
       POSTGRES_DB: ${PG_DB}
+      # RNF17: usuario de la aplicación que crea 07_usuario_app.sh.
+      PG_APP_USER: ${PG_APP_USER}
+      PG_APP_PASSWORD: ${PG_APP_PASSWORD}
     ports:
       - "${PG_PORT}:5432"
     volumes:
@@ -17,6 +20,7 @@ services:
       # Solo se ejecutan cuando el volumen está vacío (primer arranque).
       - ./sql/postgres/01_esquema.sql:/docker-entrypoint-initdb.d/01_esquema.sql:ro
       - ./sql/postgres/02_datos.sql:/docker-entrypoint-initdb.d/02_datos.sql:ro
+      - ./sql/postgres/07_usuario_app.sh:/docker-entrypoint-initdb.d/07_usuario_app.sh:ro
       # Montado para ejecutar 03 a 06 con psql dentro del contenedor.
       - ./sql/postgres:/sql:ro
     healthcheck:
@@ -27,10 +31,19 @@ services:
 
   mongo:
     image: mongo:8
+    environment:
+      # Con usuario root, MongoDB exige autenticación. En el primer arranque se ejecuta
+      # mongo_usuarios.js, que crea el usuario de la aplicación (RNF17).
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
+      MONGO_DB: ${MONGO_DB}
+      MONGO_APP_USER: ${MONGO_APP_USER}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD}
     ports:
       - "27017:27017"
     volumes:
       - mongodata:/data/db
+      - ./scripts/mongo_usuarios.js:/docker-entrypoint-initdb.d/mongo_usuarios.js:ro
 
   web:
     build: .
@@ -39,7 +52,8 @@ services:
       # Dentro de la red de Docker las bases se llaman por el nombre del servicio.
       PG_HOST: postgres
       PG_PORT: "5432"
-      MONGO_URI: mongodb://mongo:27017
+      # La aplicación entra a MongoDB con el usuario de privilegios mínimos (RNF17).
+      MONGO_URI: mongodb://${MONGO_APP_USER}:${MONGO_APP_PASSWORD}@mongo:27017/?authSource=${MONGO_DB}
     ports:
       - "${WEB_PORT:-8000}:8000"
     volumes:
@@ -81,7 +95,8 @@ services:
     environment:
       PG_HOST: postgres
       PG_PORT: "5432"
-      MONGO_URI: mongodb://mongo:27017
+      # La aplicación entra a MongoDB con el usuario de privilegios mínimos (RNF17).
+      MONGO_URI: mongodb://${MONGO_APP_USER}:${MONGO_APP_PASSWORD}@mongo:27017/?authSource=${MONGO_DB}
     volumes:
       - .:/app
     command: sh -c "while true; do python manage.py cerrar_sesiones_inactivas --aplicar; sleep 300; done"

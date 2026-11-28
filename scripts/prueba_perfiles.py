@@ -6,9 +6,11 @@ Ejecutar dentro de Docker, con los datos de 02_datos.sql:
 Usa a ana (plan Estándar: 3 perfiles, 2 activos, le queda 1 cupo).
 Al final borra los perfiles de prueba, cuyo nombre empieza por "Prueba".
 """
+import os
 import threading
 import time
 
+import psycopg
 from django.conf import settings
 from django.db import connection, transaction
 from django.test import Client
@@ -18,6 +20,14 @@ from accounts import perfiles
 settings.ALLOWED_HOSTS.append('testserver')
 
 
+def como_dueno(consulta, params=None):
+    """Limpieza de datos de prueba. El usuario de la aplicación no puede borrar (RNF17),
+    así que se usa el dueño de la base (PG_USER del .env)."""
+    with psycopg.connect(host=os.environ['PG_HOST'], port=os.environ['PG_PORT'], dbname=os.environ['PG_DB'],
+                         user=os.environ['PG_USER'], password=os.environ['PG_PASSWORD'], autocommit=True) as con:
+        con.execute(consulta, params)
+
+
 def sql(consulta, params=()):
     with connection.cursor() as cur:
         cur.execute(consulta, params)
@@ -25,7 +35,7 @@ def sql(consulta, params=()):
 
 
 def limpiar():
-    sql("DELETE FROM profiles WHERE name LIKE 'Prueba%%'")
+    como_dueno("DELETE FROM profiles WHERE name LIKE 'Prueba%'")
 
 
 def id_cuenta(email):
