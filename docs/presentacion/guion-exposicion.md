@@ -51,7 +51,7 @@ Las notas del orador de cada diapositiva (vista Moderador de PowerPoint) traen l
 ### Base relacional (diapositiva 6)
 
 - "Conservamos el anexo intacto: las 5 tablas, columnas, tipos y nombres de restricciones (RNF12). Solo se adaptaron tipos de Oracle a PostgreSQL: `VARCHAR2` a `VARCHAR`, `NUMBER(12,2)` a `NUMERIC(12,2)`."
-- "Agregamos lo que el negocio exige y el anexo no tenía (RNF13): la restricción `ex_subs_no_overlap` con `btree_gist` sobre `tsrange(startsAt, endsAt, '[)')`, siete `CHECK` y cuatro índices."
+- "Agregamos lo que el negocio exige y el anexo no tenía (RNF13): la restricción `ex_subs_no_overlap` con `btree_gist` sobre `tsrange(startsAt, endsAt, '[)')`, seis `CHECK` y cuatro índices."
 - "No usamos vistas ni procedimientos: las reglas que no caben en una restricción están en una transacción de la aplicación, donde se pueden mostrar y probar."
 - Mostrar en el cliente de PostgreSQL: correr `04_casos_invalidos.sql` si hay tiempo (10 inserciones inválidas, cada una rechazada por su restricción).
 - Archivos: `sql/postgres/01_esquema.sql`, `docs/catalogo-objetos-relacional.md`, `docs/modelo-de-datos.md`.
@@ -87,7 +87,7 @@ Las notas del orador de cada diapositiva (vista Moderador de PowerPoint) traen l
 
 | Pregunta | Respuesta |
 |---|---|
-| ¿Qué pasa si se quita el `FOR UPDATE`? | Dos solicitudes ven "sin suscripción" a la vez; la segunda choca con el `EXCLUDE` y da un error de la base en vez de un mensaje claro. Y el máximo de perfiles sí se rompería, porque no hay restricción que cuente filas. |
+| ¿Qué pasa si se quita el `FOR UPDATE`? | Dos solicitudes ven "sin suscripción" a la vez; la segunda choca con el `EXCLUDE`, que `contratar` traduce al mismo mensaje "ya tiene una suscripción vigente". Funciona, pero depende de la última defensa. Y el máximo de perfiles sí se rompería, porque no hay restricción que cuente filas. |
 | ¿Por qué `endsAt > ahora` y no solo la vigente? | Cubre la vigente y cualquiera futura: una transacción que esperó el bloqueo no crea un periodo superpuesto. |
 | ¿Por qué el rango `[)`? | Incluye el inicio y excluye el fin: una suscripción puede empezar justo cuando termina la anterior. |
 | ¿Por qué `btree_gist`? | El índice GiST de la exclusión combina `=` sobre un entero con `&&` sobre rangos; `btree_gist` da el `=` en GiST. |
